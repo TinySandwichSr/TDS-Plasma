@@ -154,8 +154,8 @@ input[type=file]{display:none}
   <div class="box">
     <h2 id="sheetT">Email the G-code</h2>
     <div id="setup">
-      <p class="note">One-time setup. Paste the email link and PIN from your setup sheet. They're stored on this phone only.</p>
-      <label class="t" for="mUrl" style="margin-top:8px">Email link</label><input type="text" id="mUrl" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+      <p class="note">One-time setup per phone. Sending needs the small sender script in your Google account (script.google.com). After you deploy it as a web app, Google shows a <b>Web app URL</b>. Paste that here, not an email address. You pick who to email on the next screen.</p>
+      <label class="t" for="mUrl" style="margin-top:8px">Sender script URL (Web app URL)</label><input type="url" id="mUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" spellcheck="false">
       <label class="t" for="mPin" style="margin-top:8px">PIN</label><input type="text" id="mPin" autocomplete="off">
       <div class="row" style="margin-top:12px"><button class="pri" type="button" id="mConnect" style="flex:1">Connect</button><button type="button" class="mClose">Cancel</button></div>
     </div>
@@ -1539,7 +1539,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet()
 $('mReset').addEventListener('click', () => { delete mail.people; saveMail(); sheetView(); });
 $('mConnect').addEventListener('click', async () => {
   const url = $('mUrl').value.trim(), pin = $('mPin').value.trim();
-  if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { mMsg('That link should start with https://script.google.com/', true); return; }
+  if (/@/.test(url) && !/^https:/.test(url)) { mMsg("That's an email address. This box needs the sender script's Web app URL (starts with https://script.google.com/macros/s/). Recipients are picked on the next screen.", true); return; }
+  if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { mMsg('The sender script URL starts with https://script.google.com/macros/s/ and ends with /exec.', true); return; }
   if (!pin) { mMsg('Enter the PIN.', true); return; }
   mMsg('Connecting…');
   try {
