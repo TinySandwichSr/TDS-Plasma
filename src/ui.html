@@ -59,6 +59,14 @@ details pre{max-height:260px;overflow:auto;font-size:12px;background:var(--bg);p
 .msg{min-height:1.2em;font-size:14px;color:var(--ok)}
 .err{color:var(--bad)}
 input[type=file]{display:none}
+.sheet{position:fixed;inset:0;background:#0009;display:none;align-items:flex-end;justify-content:center;z-index:10}
+.sheet.on{display:flex}
+.sheet .box{background:var(--panel);color:var(--ink);width:min(520px,100%);border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;max-height:90vh;overflow:auto}
+.sheet h2{margin:0;font-size:26px}
+.who{display:flex;flex-wrap:wrap;gap:8px}
+.who label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:var(--bg);font-weight:600;cursor:pointer}
+.who input{width:20px;height:20px;accent-color:var(--acc)}
+.linkish{background:none;border:0;color:var(--acc);padding:0;min-height:44px;font-weight:600;align-self:flex-start}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}.side{border-left:0}.view{min-height:56vh}}
 </style>
 </head>
@@ -106,7 +114,7 @@ input[type=file]{display:none}
     </div>
     <ul class="warns" id="warns"></ul>
     <div class="row">
-      <button class="pri" type="button" id="shareBtn" style="flex:1">Email / share</button>
+      <button class="pri" type="button" id="shareBtn" style="flex:1">Email</button>
       <button type="button" id="saveBtn">Save</button>
       <button type="button" id="copyBtn">Copy</button>
     </div>
@@ -126,6 +134,25 @@ input[type=file]{display:none}
     </details>
   </aside>
 </main>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetT">
+  <div class="box">
+    <h2 id="sheetT">Email the G-code</h2>
+    <div id="setup">
+      <p class="note">One-time setup. Paste the email link and PIN from your setup sheet. They're stored on this phone only.</p>
+      <label class="t" for="mUrl" style="margin-top:8px">Email link</label><input type="text" id="mUrl" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+      <label class="t" for="mPin" style="margin-top:8px">PIN</label><input type="text" id="mPin" autocomplete="off">
+      <div class="row" style="margin-top:12px"><button class="pri" type="button" id="mConnect" style="flex:1">Connect</button><button type="button" class="mClose">Cancel</button></div>
+    </div>
+    <div id="send">
+      <div class="who" id="mWho"></div>
+      <label class="t" for="mOther">Another address (optional)</label><input type="text" id="mOther" inputmode="email" autocomplete="email" placeholder="name@example.com">
+      <p class="note" id="mFile"></p>
+      <div class="row"><button class="pri" type="button" id="mSend" style="flex:1">Send</button><button type="button" class="mClose">Cancel</button></div>
+      <button type="button" class="linkish" id="mReset">Change email setup</button>
+    </div>
+    <div class="msg" id="mMsg" role="status"></div>
+  </div>
+</div>
 <script>/*ENGINE*/</script>
 <script>/*IMPORTERS*/</script>
 <script>
@@ -296,21 +323,61 @@ $('saveBtn').addEventListener('click', async () => {
     say(inFrame ? `Saving isn't allowed in this view. Open the app at ${APP_URL} and save from there, or use Copy.` : 'Save did not work on this phone. Use Email / share instead.', true);
   }
 });
-// Android Chrome only shares certain file types (.txt yes, .gcode no), so fall back to .txt there.
-$('shareBtn').addEventListener('click', async () => {
-  if (!st.res) return;
-  const name = fileOut(), base = name.replace(/\.gcode$/, '');
-  if (inFrame || !navigator.share) { say(`Sharing isn't available here. Use Save, then attach the file to your email${inFrame ? `, or open the app at ${APP_URL}` : ''}.`, true); return; }
-  const tries = [new File([st.res.gcode], name, { type: 'text/plain' }), new File([st.res.gcode], base + '.txt', { type: 'text/plain' })];
-  const f = tries.find(x => { try { return navigator.canShare && navigator.canShare({ files: [x] }); } catch (e) { return false; } });
-  if (!f) { say('This phone cannot attach files from a web page. Use Save, then attach the file from Downloads.', true); return; }
+// ---------- Email: the app posts the G-code to Mike's Google Apps Script, which emails it as an attachment
+const MK = 'tds.mail';
+let mail = {}; try { mail = JSON.parse(localStorage.getItem(MK) || '{}') || {}; } catch (e) { mail = {}; }
+const saveMail = () => { try { localStorage.setItem(MK, JSON.stringify(mail)); } catch (e) {} };
+const mMsg = (t, bad) => { $('mMsg').textContent = t; $('mMsg').classList.toggle('err', !!bad); };
+function sheetView() {
+  const ready = !!(mail.url && mail.pin && mail.people);
+  $('setup').style.display = ready ? 'none' : 'block'; $('send').style.display = ready ? 'flex' : 'none';
+  $('send').style.flexDirection = 'column'; $('send').style.gap = '12px';
+  if (!ready) { $('mUrl').value = mail.url || ''; $('mPin').value = mail.pin || ''; return; }
+  const last = mail.last || [];
+  $('mWho').innerHTML = mail.people.map((p, i) => `<label><input type="checkbox" data-i="${i}" ${last.includes(p.email) ? 'checked' : ''}>${esc(p.name)}</label>`).join('');
+  $('mOther').value = mail.other || '';
+  $('mFile').textContent = st.res ? `${fileOut()} · ${n1(st.res.partW / 25.4)} × ${n1(st.res.partH / 25.4)} in · ${st.res.material.label}` : '';
+}
+function openSheet() { mMsg(''); sheetView(); $('sheet').classList.add('on'); }
+function closeSheet() { $('sheet').classList.remove('on'); }
+$('shareBtn').addEventListener('click', () => { if (st.res) openSheet(); });
+for (const b of document.querySelectorAll('.mClose')) b.addEventListener('click', closeSheet);
+$('sheet').addEventListener('click', e => { if (e.target === $('sheet')) closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+$('mReset').addEventListener('click', () => { delete mail.people; saveMail(); sheetView(); });
+$('mConnect').addEventListener('click', async () => {
+  const url = $('mUrl').value.trim(), pin = $('mPin').value.trim();
+  if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { mMsg('That link should start with https://script.google.com/', true); return; }
+  if (!pin) { mMsg('Enter the PIN.', true); return; }
+  mMsg('Connecting…');
   try {
-    await navigator.share({ files: [f], title: name, text: `${name} - ${st.res.nParts} part(s), ${st.res.material.label}` });
-    say(f.name === name ? `Shared ${name}.` : `Shared as ${f.name}, because this phone won't attach .gcode files. Rename it to ${name} on the shop PC before opening it in OpenBuilds CONTROL.`);
-  } catch (err) {
-    if (err && err.name === 'AbortError') return;
-    say('Sharing was blocked (' + (err && err.message || 'no reason given') + '). Use Save, then attach the file from Downloads.', true);
-  }
+    const r = await (await fetch(url + (url.includes('?') ? '&' : '?') + 'pin=' + encodeURIComponent(pin))).json();
+    if (!r.ok) throw new Error(r.error || 'Not accepted.');
+    mail = Object.assign(mail, { url, pin, people: (r.people || []).filter(p => p && p.email).map(p => ({ name: String(p.name || p.email), email: String(p.email) })) });
+    if (!mail.last) mail.last = mail.people.slice(0, 1).map(p => p.email);
+    saveMail(); mMsg(''); sheetView();
+  } catch (err) { mMsg('Could not connect: ' + (err.message || 'no answer') + '. Check the link and PIN, and that you have signal.', true); }
+});
+$('mSend').addEventListener('click', async () => {
+  if (!st.res) return;
+  const picked = [...$('mWho').querySelectorAll('input:checked')].map(x => mail.people[+x.dataset.i].email);
+  const other = $('mOther').value.split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
+  const bad = other.filter(x => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));
+  if (bad.length) { mMsg(`"${bad[0]}" doesn't look like an email address.`, true); return; }
+  const to = [...new Set(picked.concat(other))];
+  if (!to.length) { mMsg('Pick someone, or type an address.', true); return; }
+  const r0 = st.res, name = fileOut();
+  const summary = `${name}\nPart ${n1(r0.partW / 25.4)} x ${n1(r0.partH / 25.4)} in, ${r0.nParts} part(s), ${r0.nHoles} hole(s), ${r0.sim.pierces.length} pierces\n${r0.material.label}, F${r0.F}${r0.material.ok ? '' : ' (feed not confirmed)'}, about ${n1(r0.sim.min, 1)} min\nFrom: ${st.file}` + (r0.warnings.length ? '\n\nWarnings:\n- ' + r0.warnings.join('\n- ') : '');
+  $('mSend').disabled = true; mMsg('Sending…');
+  try {
+    const res = await fetch(mail.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ pin: mail.pin, to, filename: name, gcode: r0.gcode, summary }) });
+    const r = await res.json();
+    if (!r.ok) throw new Error(r.error || 'Not sent.');
+    mail.last = picked; mail.other = $('mOther').value.trim(); saveMail();
+    closeSheet(); say(`Emailed ${name} to ${to.join(', ')}.`);
+  } catch (err) { mMsg('Not sent: ' + (err.message || 'no answer') + '. If you have no signal, use Save and email it later.', true); }
+  finally { $('mSend').disabled = false; }
 });
 $('copyBtn').addEventListener('click', async () => {
   if (!st.res) return;
