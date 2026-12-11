@@ -58,6 +58,8 @@ input[type=number],input[type=text],select{min-height:44px;border:1px solid var(
 .warns{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
 .warns li{border-left:4px solid var(--warn);padding:6px 10px;background:var(--bg);border-radius:0 8px 8px 0;font-size:14px}
 .warns li.bad{border-color:var(--bad)}.warns li.good{border-color:var(--ok)}
+.pick{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}.pick:empty{display:none}
+.pick b{font-size:16px}
 .gaps{display:none;padding:10px;border:1px dashed #3a8fd9;border-radius:10px}
 .gaps.on{display:block}
 details pre{max-height:260px;overflow:auto;font-size:12px;background:var(--bg);padding:8px;border-radius:8px;margin:8px 0 0}
@@ -93,6 +95,13 @@ input[type=file]{display:none}
       <p class="note" id="matNote"></p>
     </div>
     <div>
+      <label class="t">Z motion</label>
+      <div class="seg" id="zSeg" role="group" aria-label="Z motion" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <button type="button" data-z="on">Z on<span class="u">probe + heights</span></button>
+        <button type="button" data-z="off">Z off<span class="u">torch on/off only</span></button>
+      </div>
+    </div>
+    <div>
       <label class="t" for="scalePct">Scale</label>
       <div class="row">
         <div class="unit"><input type="number" id="scalePct" inputmode="decimal" min="1" step="any" value="100"><span>%</span></div>
@@ -118,6 +127,7 @@ input[type=file]{display:none}
       <p class="note">Some shapes don't close. They're skipped and shown in blue. Only close them if they're meant to be closed.</p>
       <div class="row" style="margin-top:8px"><div class="unit"><input type="number" id="gapIn" inputmode="decimal" step="0.01" min="0" value="0"><span>in</span></div><button type="button" id="gapBtn">Close gaps</button></div>
     </div>
+    <div class="pick" id="pickBar"></div>
     <ul class="warns" id="warns"></ul>
     <div class="row">
       <button class="pri" type="button" id="shareBtn" style="flex:1">Email</button>
@@ -495,10 +505,10 @@ input[type=file]{display:none}
     loops = uniq;
     let bminx = Infinity, bminy = Infinity, bmaxx = -Infinity, bmaxy = -Infinity;
     for (const l of loops) for (const q of l) { bminx = Math.min(bminx, q[0]); bmaxx = Math.max(bmaxx, q[0]); bminy = Math.min(bminy, q[1]); bmaxy = Math.max(bmaxy, q[1]); }
-    const partW = loops.length ? bmaxx - bminx : 0, partH = loops.length ? bmaxy - bminy : 0;
+    let partW = loops.length ? bmaxx - bminx : 0, partH = loops.length ? bmaxy - bminy : 0;
     const areas = loops.map(l => Math.abs(area(l)));
     const depth = loops.map((l, i) => loops.reduce((s, m, j) => s + (j !== i && areas[j] > areas[i] && inside(l[0], m) ? 1 : 0), 0));
-    const D = o.kerf / 2.0, contours = [];
+    const D = o.kerf / 2.0; let contours = [];
     loops.forEach((l, i) => {
       const hole = depth[i] % 2 === 1;
       let off = offset(l, hole ? -D : D);
@@ -509,10 +519,21 @@ input[type=file]{display:none}
       if (hole) off = off.slice().reverse();
       contours.push({ p: off, hole, depth: depth[i], src: l, srcA: areas[i] });
     });
-    const outers = contours.filter(c => !c.hole);
+    let outers = contours.filter(c => !c.hole);
+    outers.forEach((c, i) => { c.pid = i; });
     for (const c of contours) if (c.hole) {
       const own = outers.filter(ou => ou.srcA > c.srcA && inside(c.src[0], ou.src));
       c.own = own.length ? own.reduce((b, x) => (x.srcA < b.srcA ? x : b)) : null;
+    }
+    const allParts = outers.length;
+    if (o.keep && o.keep.length) {             // cut only the picked parts (and their holes)
+      const K = new Set(o.keep);
+      contours = contours.filter(c => (c.hole ? c.own && K.has(c.own.pid) : K.has(c.pid)));
+      outers = contours.filter(c => !c.hole);
+      if (!outers.length) throw new Error('The picked part is no longer there. Tap Show all.');
+      bminx = bminy = Infinity; bmaxx = bmaxy = -Infinity;
+      for (const c of contours) for (const q of c.src) { bminx = Math.min(bminx, q[0]); bmaxx = Math.max(bmaxx, q[0]); bminy = Math.min(bminy, q[1]); bmaxy = Math.max(bmaxy, q[1]); }
+      partW = bmaxx - bminx; partH = bmaxy - bminy;
     }
     const small = [];
     for (const c of contours) {
@@ -591,7 +612,8 @@ input[type=file]{display:none}
     return {
       gcode, sim, warnings: warn, unit, ins, W, H, F, partW, partH, scale: o.scale, rotate: o.rotate, material: M, nParts, nHoles,
       skipped: opens.map(p => p.map(sh)),
-      contours: order.map(c => ({ hole: c.hole, p: c.p.map(sh), pierce: sh(c.pierce) })),
+      contours: order.map(c => ({ hole: c.hole, pid: c.hole ? (c.own ? c.own.pid : null) : c.pid, p: c.p.map(sh), pierce: sh(c.pierce) })),
+      allParts,
     };
   }
 
@@ -1027,11 +1049,95 @@ input[type=file]{display:none}
     });
   }
 
+  // Cut blocks: each torch-on stretch (M3..M5) with its line range and cut polyline (program units).
+  function blocks(lines) {
+    const B = []; let cur = null, prevEnd = -1, firstXY = -1;
+    walk(lines, {
+      line: (i, L) => {
+        if (!L) return;
+        if (firstXY < 0 && L.move) firstXY = i;
+        if (L.M.includes(3) || L.M.includes(4)) cur = { start: prevEnd + 1, m3: i, pts: [], arcs: [] };
+        const m = L.move;
+        if (cur && m && m.torch) {
+          if (!cur.pts.length) cur.pts.push([m.x0, m.y0]);
+          if (m.mode === 2 || m.mode === 3) {
+            const ctr = arcCenter(m.x0, m.y0, m.x1, m.y1, L.W, m.mode === 2);
+            if (ctr) { for (const p of arcPoints(m.x0, m.y0, m.x1, m.y1, ctr[0], ctr[1], m.mode === 2, 24).pts) cur.pts.push(p); return; }
+          }
+          cur.pts.push([m.x1, m.y1]);
+        }
+        if (cur && L.M.includes(5)) { cur.end = i; B.push(cur); prevEnd = i; cur = null; }
+      },
+    });
+    if (B.length) B[0].start = Math.max(0, Math.min(B[0].m3, firstXY >= 0 ? firstXY : B[0].m3));
+    // containment: a block is a hole if an odd number of other blocks' outlines contain it
+    const area = p => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return Math.abs(a / 2); };
+    const inside = (pt, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [x1, y1] = poly[i], [x2, y2] = poly[j]; if ((y1 > pt[1]) !== (y2 > pt[1]) && pt[0] < (x2 - x1) * (pt[1] - y1) / (y2 - y1) + x1) c = !c; } return c; };
+    const mid = p => p[Math.floor(p.length / 2)] || p[0];
+    for (const b of B) b.A = area(b.pts);
+    for (const b of B) {
+      const probe = mid(b.pts);
+      const cont = B.filter(o => o !== b && o.A > b.A && inside(probe, o.pts));
+      b.depth = cont.length;
+      b.ownerB = cont.length ? cont.reduce((x, y) => (y.A < x.A ? y : x)) : null;
+    }
+    let pid = 0;
+    for (const b of B) if (b.depth % 2 === 0) b.pid = pid++;
+    for (const b of B) if (b.depth % 2 === 1) b.pid = b.ownerB ? b.ownerB.pid : null;
+    return B;
+  }
+
+  // Keep only the picked parts: header + their blocks + footer. Adds a safe-height rapid if the first block was dropped.
+  function keepParts(text, keep) {
+    const lines = text.split(/\r\n|\r|\n/), B = blocks(lines), K = new Set(keep);
+    const kept = B.filter(b => K.has(b.pid));
+    if (!kept.length) throw new Error('The picked part is no longer there. Tap Show all.');
+    let safeZ = null;
+    walk(lines, { line: (i, L) => { if (L && L.g.includes(0) && !L.special && L.W.Z !== undefined && (safeZ === null || L.W.Z > safeZ)) safeZ = L.W.Z; } });
+    const out = lines.slice(0, B[0].start);
+    if (kept[0] !== B[0] && safeZ !== null) out.push('G0 Z' + safeZ + ' (safe height - parts left out)');
+    // the first M3 often carries the S word (M3 S1000) and later ones don't: carry it over if that block was dropped
+    const s0 = (splitLine(lines[B[0].m3]).words.find(w => w.L === 'S') || {}).v;
+    for (const b of kept) {
+      const seg = lines.slice(b.start, b.end + 1);
+      if (b === kept[0] && kept[0] !== B[0] && s0 !== undefined) {
+        const k = b.m3 - b.start, w = splitLine(seg[k]).words;
+        if (!w.some(x => x.L === 'S')) seg[k] = seg[k].replace(/M0*[34](?![\d.])/i, m => m + ' S' + s0);
+      }
+      out.push(...seg);
+    }
+    out.push(...lines.slice(B[B.length - 1].end + 1));
+    return { text: out.join('\n'), kept: kept.map(b => B.indexOf(b)), total: B.length };
+  }
+
+  // Remove all Z motion: probing (G38.x), Z zeroing (G10 L20/G92 with Z), machine-Z moves (G53), and Z words.
+  // The torch just turns on and off at the cut height the torch is already at.
+  function stripZ(text) {
+    const out = []; let removed = 0;
+    for (const raw of text.split(/\r\n|\r|\n/)) {
+      const sp = splitLine(raw);
+      if (!sp.words.length) { out.push(raw); continue; }
+      const g = sp.words.filter(w => w.L === 'G').map(w => w.v);
+      const hasZ = sp.words.some(w => w.L === 'Z');
+      if (g.some(v => v >= 38 && v < 39) || (hasZ && g.some(v => v === 53 || v === 10 || v === 92 || v === 28 || v === 30))) { removed++; continue; }
+      if (!hasZ) { out.push(raw); continue; }
+      const words = sp.words.filter(w => w.L !== 'Z');
+      removed++;
+      if (!words.some(w => w.L !== 'G' && w.L !== 'N')) continue;      // nothing left but the motion word
+      out.push(words.map(w => w.raw.replace(/\s+/g, '')).join(' ') + (sp.cmt ? '  ' + sp.cmt.replace(/^;?\s*force position after probe and move to pierceheight/, '').trim() : '').replace(/\s+$/, ''));
+    }
+    const i = out.findIndex(l => l.trim());
+    out.splice(i + 1, 0, '(Z moves removed by TDS Plasma app: no probing, no height moves - torch on/off only)');
+    return { text: out.join('\n'), removed };
+  }
+
   const fmt = (v, inch) => { const s = v.toFixed(inch ? 4 : 3).replace(/0+$/, '').replace(/\.$/, ''); return s === '-0' ? '0' : s; };
 
   // opts: scale, rotate (deg CCW), margin (mm), feed (mm/min, optional), pierce (s, optional), name
   function transform(text, opts) {
     const o = Object.assign({ scale: 1, rotate: 0, margin: 1 }, opts || {});
+    let keptIdx = null;
+    if (o.keep && o.keep.length) { const k = keepParts(text, o.keep); text = k.text; keptIdx = k.kept; }
     const lines = text.split(/\r\n|\r|\n/);
     const warn = [];
     const th = o.rotate * Math.PI / 180, c = Math.cos(th) * o.scale, s = Math.sin(th) * o.scale;
@@ -1107,7 +1213,12 @@ input[type=file]{display:none}
     const gcode = out.join('\n').replace(/\n*$/, '\n');
     const sim = simulate(gcode);
     if (sim.W > 60 * 25.4 || sim.H > 60 * 25.4) warn.push(`Layout is ${(sim.W / 25.4).toFixed(1)} x ${(sim.H / 25.4).toFixed(1)} in - bigger than the 60 x 60 table.`);
-    return { gcode, sim, warnings: warn, inch, W: sim.W, H: sim.H, partW: sim.partW, partH: sim.partH, feedChanged, pierceChanged };
+    // parts in output coordinates (mm), for tap-to-pick
+    const U2 = inch ? 25.4 : 1, B = blocks(gcode.split('\n'));
+    const parts = B.filter(b => b.depth % 2 === 0).map(b => ({ pid: b.pid, p: b.pts.map(q => [q[0] * U2, q[1] * U2]) }));
+    const holes = B.filter(b => b.depth % 2 === 1).length;
+    return { gcode, sim, warnings: warn, inch, W: sim.W, H: sim.H, partW: sim.partW, partH: sim.partH, feedChanged, pierceChanged,
+      parts, nParts: parts.length, nHoles: holes, keptIdx };
   }
 
   // Backplot in mm: cuts/rapids as segments, pierces, time, checks. Handles G2/G3 and G20.
@@ -1156,7 +1267,7 @@ input[type=file]{display:none}
     return g >= 3;
   }
 
-  const api = { transform, simulate, looksLikeGcode, splitLine };
+  const api = { transform, simulate, looksLikeGcode, splitLine, blocks, keepParts, stripZ };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TDSGcode = api;
 })(typeof self !== 'undefined' ? self : this);
@@ -1165,14 +1276,16 @@ input[type=file]{display:none}
 {
 const E = window.TDSPlasma, T = window.TDSImport, G = window.TDSGcode, $ = id => document.getElementById(id);
 const SAMPLE = "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n1\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLWPOLYLINE\n8\n0\n90\n8\n70\n1\n10\n0.5\n20\n0\n10\n7.5\n20\n0\n42\n0.41421356237309503\n10\n8\n20\n0.5\n10\n8\n20\n4.5\n42\n0.41421356237309503\n10\n7.5\n20\n5\n10\n0.5\n20\n5\n42\n0.41421356237309503\n10\n0\n20\n4.5\n10\n0\n20\n0.5\n42\n0.41421356237309503\n0\nCIRCLE\n8\n0\n10\n1\n20\n1\n30\n0\n40\n0.25\n0\nCIRCLE\n8\n0\n10\n7\n20\n1\n30\n0\n40\n0.25\n0\nCIRCLE\n8\n0\n10\n4\n20\n2.5\n30\n0\n40\n1.0\n0\nCIRCLE\n8\n0\n10\n1\n20\n4\n30\n0\n40\n0.125\n0\nLWPOLYLINE\n8\n0\n90\n4\n70\n1\n10\n3\n20\n3.6\n10\n5\n20\n3.6\n10\n5\n20\n4.2\n10\n3\n20\n4.2\n0\nENDSEC\n0\nEOF\n";
-const st = { text: SAMPLE, parsed: E.parseDXF(SAMPLE), file: 'Sample part.dxf', sample: true, scale: 1, rotate: 0, closeGaps: 0, units: 'auto', res: null, base: null };
+const st = { keep: [], parts: [], full: null, text: SAMPLE, parsed: E.parseDXF(SAMPLE), file: 'Sample part.dxf', sample: true, scale: 1, rotate: 0, closeGaps: 0, units: 'auto', res: null, base: null };
 let mat = '16ga';
 try { const m = localStorage.getItem('tds.mat'); if (m && E.MATERIALS[m]) mat = m; } catch (e) {}
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const n1 = (v, d = 2) => (Math.round(v * 10 ** d) / 10 ** d).toString();
 const baseName = f => f.replace(/\.[^.]+$/, '');
 
-let gmat = 'keep';   // material choice when editing a G-code file: keep the file's feeds by default
+let gmat = 'keep', zOff = false;
+try { zOff = localStorage.getItem('tds.zoff') === '1'; } catch (e) {}
+$('zSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; zOff = b.dataset.z === 'off'; try { localStorage.setItem('tds.zoff', zOff ? '1' : '0'); } catch (er) {} run(); });   // material choice when editing a G-code file: keep the file's feeds by default
 $('mats').innerHTML = `<button type="button" data-m="keep" id="keepBtn" hidden>As in file<span class="u">keep feeds</span></button>` + Object.entries(E.MATERIALS).map(([k, m]) =>
   `<button type="button" data-m="${k}" aria-pressed="${k === mat}">${esc(m.label)}<span class="u">${m.ok ? 'F' + m.F + ' confirmed' : 'F' + m.F + ' guess'}</span></button>`).join('');
 $('mats').addEventListener('click', e => {
@@ -1199,16 +1312,39 @@ function run() {
   try {
     if (gm) {
       const num = id => { const v = parseFloat($(id).value); return isFinite(v) && v > 0 ? v : undefined; };
-      const g = G.transform(st.gtext, { scale: st.scale, rotate: st.rotate, margin: 1,
-        feed: num('feed') || (M ? M.F : undefined), pierce: num('pierce') || (M ? M.pierce : undefined) });
-      const feeds = [...new Set(g.gcode.split('\n').map(l => (/^[^;(]*G0?1\b[^;(]*F([\d.]+)/.exec(l) || [])[1]).filter(Boolean))];
-      st.res = Object.assign(g, { nParts: null, nHoles: null, contours: [], skipped: [],
-        F: M || num('feed') ? Math.round((num('feed') || M.F)) : ((feeds.join('/') || '?') + (g.inch ? ' in/min' : '')), material: M || { ok: true, label: 'Feeds as in file' } });
-    } else st.res = E.convert(st.parsed, opts());
+      const mk = extra => {
+        const g = G.transform(st.gtext, Object.assign({ scale: st.scale, rotate: st.rotate, margin: 1,
+          feed: num('feed') || (M ? M.F : undefined), pierce: num('pierce') || (M ? M.pierce : undefined) }, extra || {}));
+        const feeds = [...new Set(g.gcode.split('\n').map(l => (/^[^;(]*G0?1\b[^;(]*F([\d.]+)/.exec(l) || [])[1]).filter(Boolean))];
+        return Object.assign(g, { contours: [], skipped: [],
+          F: M || num('feed') ? Math.round((num('feed') || M.F)) : ((feeds.join('/') || '?') + (g.inch ? ' in/min' : '')), material: M || { ok: true, label: 'Feeds as in file' } });
+      };
+      st.res = mk();
+      st.parts = st.res.parts;
+      if (st.keep.length) {
+        const full = st.res, kept = mk({ keep: st.keep });
+        const a = full.sim.pierces[kept.keptIdx[0]] || [0, 0], b = kept.sim.pierces[0] || [0, 0];
+        st.full = { r: full, dx: a[0] - b[0], dy: a[1] - b[1] }; st.res = kept;
+      } else st.full = null;
+    } else {
+      st.res = E.convert(st.parsed, opts());
+      st.parts = st.res.contours.filter(c => !c.hole).map(c => ({ pid: c.pid, p: c.p }));
+      if (st.keep.length) {
+        const full = st.res, kept = E.convert(st.parsed, opts({ keep: st.keep }));
+        const kc = kept.contours.find(c => !c.hole), fc = full.contours.find(c => !c.hole && c.pid === kc.pid);
+        st.full = { r: full, dx: fc.p[0][0] - kc.p[0][0], dy: fc.p[0][1] - kc.p[0][1] }; st.res = kept;
+      } else st.full = null;
+    }
   } catch (err) {
-    st.res = null; $('read').innerHTML = ''; $('warns').innerHTML = `<li class="bad">${esc(err.message)}</li>`;
+    st.res = null; st.full = null; $('read').innerHTML = ''; $('warns').innerHTML = `<li class="bad">${esc(err.message)}</li>`;
     $('code').textContent = ''; $('saveBtn').disabled = $('copyBtn').disabled = $('shareBtn').disabled = true; draw(); return;
   }
+  if (zOff) {
+    const z = G.stripZ(st.res.gcode);
+    st.res.gcode = z.text; st.res.sim = G.simulate(z.text);
+    st.res.warnings = ['Z motion is OFF: no probing and no height moves. The torch fires at whatever height it is already at.'].concat(st.res.warnings);
+  }
+  for (const b of $('zSeg').children) b.setAttribute('aria-pressed', (b.dataset.z === 'off') === zOff);
   const r = st.res; $('saveBtn').disabled = $('copyBtn').disabled = $('shareBtn').disabled = false;
   // remember the part size at 100% for the width/height boxes
   st.base = { w: r.partW / st.scale / 25.4, h: r.partH / st.scale / 25.4 };
@@ -1218,13 +1354,18 @@ function run() {
   if (document.activeElement !== $('rotDeg')) $('rotDeg').value = n1(st.rotate, 2);
   $('read').innerHTML = `
     <div class="wide"><span class="big">${n1(r.partW / 25.4)} × ${n1(r.partH / 25.4)} in</span><small>Part size · sheet needed ${n1(r.W / 25.4)} × ${n1(r.H / 25.4)} in from zero</small></div>
-    ${r.nParts === null ? `<div><span class="big">${r.sim.pierces.length}</span><small>Pierces (edited G-code)</small></div>` : `<div><span class="big">${r.nParts} / ${r.nHoles}</span><small>Parts / holes · ${r.sim.pierces.length} pierces</small></div>`}
+    <div><span class="big">${r.nParts} / ${r.nHoles}</span><small>Parts / holes · ${r.sim.pierces.length} pierces</small></div>
     <div><span class="big">${n1(r.sim.min, 1)} min</span><small>${n1(r.sim.cutIn, 0)} in of cut at F${r.F}${r.material.ok ? '' : ' (guess)'}</small></div>`;
   const w = [];
   if (r.sim.issues.length) for (const i of r.sim.issues) w.push(['bad', i]);
   else w.push(['good', 'Checks passed: no torch-on rapids and no torch-off feed moves.']);
   for (const x of r.warnings) w.push([/SKIPPED|bigger/.test(x) ? 'bad' : '', x]);
   $('warns').innerHTML = w.map(([c, t]) => `<li class="${c}">${esc(t)}</li>`).join('');
+  const total = st.parts ? st.parts.length : 0;
+  $('pickBar').innerHTML = st.keep.length
+    ? `<b>Cutting ${st.keep.length} of ${total} parts</b><button type="button" id="showAll">Show all</button><span class="note">Tap parts to add or remove. The cut file is re-zeroed to these parts.</span>`
+    : total > 1 ? `<span class="note">Tap a part in the preview to cut just that part.</span>` : '';
+  if ($('showAll')) $('showAll').onclick = () => { st.keep = []; run(); };
   const hasOpen = r.skipped.length > 0;
   $('gapBox').classList.toggle('on', hasOpen || st.closeGaps > 0);
   if (hasOpen && !st.closeGaps) {
@@ -1243,18 +1384,25 @@ function draw() {
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#1b2226'; ctx.fillRect(0, 0, W, H);
   const r = st.res; if (!r) return;
-  const pad = 28, sx = (W - 2 * pad) / r.W, sy = (H - 2 * pad - 24) / r.H, s = Math.min(sx, sy);
-  const ox = (W - r.W * s) / 2, oy = H - (H - r.H * s) / 2 - 12;
-  const X = x => ox + x * s, Y = y => oy - y * s;
+  const F = st.full ? st.full.r : r, ddx = st.full ? st.full.dx : 0, ddy = st.full ? st.full.dy : 0;
+  const pad = 28, sx = (W - 2 * pad) / F.W, sy = (H - 2 * pad - 24) / F.H, s = Math.min(sx, sy);
+  const ox = (W - F.W * s) / 2, oy = H - (H - F.H * s) / 2 - 12;
+  st.map = { ox, oy, s };
+  const X0 = x => ox + x * s, Y0 = y => oy - y * s;      // frame (whole file) coordinates
+  const X = x => ox + (x + ddx) * s, Y = y => oy - (y + ddy) * s;   // the program being cut
   // slat grid every inch
   ctx.strokeStyle = '#232c31'; ctx.lineWidth = 1;
   const step = 25.4 * (s * 25.4 < 8 ? 6 : 1);
-  for (let x = 0; x <= r.W; x += step) { ctx.beginPath(); ctx.moveTo(X(x), Y(0)); ctx.lineTo(X(x), Y(r.H)); ctx.stroke(); }
-  for (let y = 0; y <= r.H; y += step) { ctx.beginPath(); ctx.moveTo(X(0), Y(y)); ctx.lineTo(X(r.W), Y(y)); ctx.stroke(); }
-  // part fill
-  ctx.fillStyle = '#3a454b';
-  ctx.beginPath();
-  for (const c of r.contours) { c.p.forEach((q, i) => (i ? ctx.lineTo(X(q[0]), Y(q[1])) : ctx.moveTo(X(q[0]), Y(q[1])))); ctx.closePath(); }
+  for (let x = 0; x <= F.W; x += step) { ctx.beginPath(); ctx.moveTo(X0(x), Y0(0)); ctx.lineTo(X0(x), Y0(F.H)); ctx.stroke(); }
+  for (let y = 0; y <= F.H; y += step) { ctx.beginPath(); ctx.moveTo(X0(0), Y0(y)); ctx.lineTo(X0(F.W), Y0(y)); ctx.stroke(); }
+  const poly = (p, fx, fy) => { p.forEach((q, i) => (i ? ctx.lineTo(fx(q[0]), fy(q[1])) : ctx.moveTo(fx(q[0]), fy(q[1])))); ctx.closePath(); };
+  if (st.full) {                       // whole nest dimmed, picked parts on top
+    ctx.fillStyle = '#262f34'; ctx.strokeStyle = '#4a565c'; ctx.lineWidth = 1;
+    ctx.beginPath(); for (const p of st.parts) poly(p.p, X0, Y0); ctx.fill('evenodd'); ctx.stroke();
+  }
+  ctx.fillStyle = '#3a454b'; ctx.beginPath();
+  if (r.contours.length) for (const c of r.contours) poly(c.p, X, Y);
+  else for (const p of (st.full ? st.parts.filter(q => st.keep.includes(q.pid)) : st.parts)) poly(p.p, X0, Y0);
   ctx.fill('evenodd');
   ctx.strokeStyle = '#5a666c'; ctx.setLineDash([6, 5]); ctx.strokeRect(X(0), Y(r.H), r.W * s, r.H * s); ctx.setLineDash([]);
   ctx.lineWidth = 1.2; ctx.strokeStyle = '#5fd3e6'; ctx.setLineDash([2, 4]);
@@ -1272,6 +1420,26 @@ function draw() {
   ctx.fillStyle = '#5fd08f'; ctx.beginPath(); ctx.arc(X(0), Y(0), 5, 0, 7); ctx.fill();
   ctx.fillStyle = '#97a3a8'; ctx.fillText(`${n1(r.W / 25.4)} in`, X(r.W / 2) - 16, Y(0) + 18);
 }
+// tap a part to cut only it (tap more to add or remove)
+function partAt(px, py) {
+  if (!st.map || !st.parts || st.parts.length < 2) return null;
+  const x = (px - st.map.ox) / st.map.s, y = (st.map.oy - py) / st.map.s;
+  const inPoly = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [x1, y1] = poly[i], [x2, y2] = poly[j]; if ((y1 > p[1]) !== (y2 > p[1]) && p[0] < (x2 - x1) * (p[1] - y1) / (y2 - y1) + x1) c = !c; } return c; };
+  const area = p => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return Math.abs(a); };
+  const hits = st.parts.filter(q => inPoly([x, y], q.p));
+  return hits.length ? hits.reduce((b, q) => (area(q.p) < area(b.p) ? q : b)).pid : null;
+}
+let down = null;
+cv.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+cv.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) { down = null; return; }
+  down = null;
+  const b = cv.getBoundingClientRect(), pid = partAt(e.clientX - b.left, e.clientY - b.top);
+  if (pid === null) return;
+  const i = st.keep.indexOf(pid);
+  if (i >= 0) st.keep.splice(i, 1); else st.keep.push(pid);
+  run();
+});
 const ro = new ResizeObserver(draw); ro.observe(cv);
 
 // ---------- files
@@ -1290,7 +1458,7 @@ function load(data, name) {
       else throw new Error('That file type is not supported. Use a DXF, SVG, STL or G-code (.gcode, .nc, .tap).');
     }
     if (parsed && parsed.paths && !parsed.paths.length) throw new Error('No shapes were found in that file.');
-    Object.assign(st, { parsed, gtext, file: name, kind, sample: false, scale: 1, rotate: 0, closeGaps: 0, units: 'auto' });
+    Object.assign(st, { keep: [], full: null, parsed, gtext, file: name, kind, sample: false, scale: 1, rotate: 0, closeGaps: 0, units: 'auto' });
     $('units').value = 'auto'; $('units').disabled = kind === 'svg' || kind === 'gcode'; gmat = 'keep';
     $('pname').value = ''; $('fileName').textContent = name; run();
   } catch (err) { $('msg').textContent = err.message; $('msg').classList.remove('err'); $('msg').classList.add('err'); }

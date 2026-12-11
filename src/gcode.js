@@ -73,11 +73,95 @@
     });
   }
 
+  // Cut blocks: each torch-on stretch (M3..M5) with its line range and cut polyline (program units).
+  function blocks(lines) {
+    const B = []; let cur = null, prevEnd = -1, firstXY = -1;
+    walk(lines, {
+      line: (i, L) => {
+        if (!L) return;
+        if (firstXY < 0 && L.move) firstXY = i;
+        if (L.M.includes(3) || L.M.includes(4)) cur = { start: prevEnd + 1, m3: i, pts: [], arcs: [] };
+        const m = L.move;
+        if (cur && m && m.torch) {
+          if (!cur.pts.length) cur.pts.push([m.x0, m.y0]);
+          if (m.mode === 2 || m.mode === 3) {
+            const ctr = arcCenter(m.x0, m.y0, m.x1, m.y1, L.W, m.mode === 2);
+            if (ctr) { for (const p of arcPoints(m.x0, m.y0, m.x1, m.y1, ctr[0], ctr[1], m.mode === 2, 24).pts) cur.pts.push(p); return; }
+          }
+          cur.pts.push([m.x1, m.y1]);
+        }
+        if (cur && L.M.includes(5)) { cur.end = i; B.push(cur); prevEnd = i; cur = null; }
+      },
+    });
+    if (B.length) B[0].start = Math.max(0, Math.min(B[0].m3, firstXY >= 0 ? firstXY : B[0].m3));
+    // containment: a block is a hole if an odd number of other blocks' outlines contain it
+    const area = p => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return Math.abs(a / 2); };
+    const inside = (pt, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [x1, y1] = poly[i], [x2, y2] = poly[j]; if ((y1 > pt[1]) !== (y2 > pt[1]) && pt[0] < (x2 - x1) * (pt[1] - y1) / (y2 - y1) + x1) c = !c; } return c; };
+    const mid = p => p[Math.floor(p.length / 2)] || p[0];
+    for (const b of B) b.A = area(b.pts);
+    for (const b of B) {
+      const probe = mid(b.pts);
+      const cont = B.filter(o => o !== b && o.A > b.A && inside(probe, o.pts));
+      b.depth = cont.length;
+      b.ownerB = cont.length ? cont.reduce((x, y) => (y.A < x.A ? y : x)) : null;
+    }
+    let pid = 0;
+    for (const b of B) if (b.depth % 2 === 0) b.pid = pid++;
+    for (const b of B) if (b.depth % 2 === 1) b.pid = b.ownerB ? b.ownerB.pid : null;
+    return B;
+  }
+
+  // Keep only the picked parts: header + their blocks + footer. Adds a safe-height rapid if the first block was dropped.
+  function keepParts(text, keep) {
+    const lines = text.split(/\r\n|\r|\n/), B = blocks(lines), K = new Set(keep);
+    const kept = B.filter(b => K.has(b.pid));
+    if (!kept.length) throw new Error('The picked part is no longer there. Tap Show all.');
+    let safeZ = null;
+    walk(lines, { line: (i, L) => { if (L && L.g.includes(0) && !L.special && L.W.Z !== undefined && (safeZ === null || L.W.Z > safeZ)) safeZ = L.W.Z; } });
+    const out = lines.slice(0, B[0].start);
+    if (kept[0] !== B[0] && safeZ !== null) out.push('G0 Z' + safeZ + ' (safe height - parts left out)');
+    // the first M3 often carries the S word (M3 S1000) and later ones don't: carry it over if that block was dropped
+    const s0 = (splitLine(lines[B[0].m3]).words.find(w => w.L === 'S') || {}).v;
+    for (const b of kept) {
+      const seg = lines.slice(b.start, b.end + 1);
+      if (b === kept[0] && kept[0] !== B[0] && s0 !== undefined) {
+        const k = b.m3 - b.start, w = splitLine(seg[k]).words;
+        if (!w.some(x => x.L === 'S')) seg[k] = seg[k].replace(/M0*[34](?![\d.])/i, m => m + ' S' + s0);
+      }
+      out.push(...seg);
+    }
+    out.push(...lines.slice(B[B.length - 1].end + 1));
+    return { text: out.join('\n'), kept: kept.map(b => B.indexOf(b)), total: B.length };
+  }
+
+  // Remove all Z motion: probing (G38.x), Z zeroing (G10 L20/G92 with Z), machine-Z moves (G53), and Z words.
+  // The torch just turns on and off at the cut height the torch is already at.
+  function stripZ(text) {
+    const out = []; let removed = 0;
+    for (const raw of text.split(/\r\n|\r|\n/)) {
+      const sp = splitLine(raw);
+      if (!sp.words.length) { out.push(raw); continue; }
+      const g = sp.words.filter(w => w.L === 'G').map(w => w.v);
+      const hasZ = sp.words.some(w => w.L === 'Z');
+      if (g.some(v => v >= 38 && v < 39) || (hasZ && g.some(v => v === 53 || v === 10 || v === 92 || v === 28 || v === 30))) { removed++; continue; }
+      if (!hasZ) { out.push(raw); continue; }
+      const words = sp.words.filter(w => w.L !== 'Z');
+      removed++;
+      if (!words.some(w => w.L !== 'G' && w.L !== 'N')) continue;      // nothing left but the motion word
+      out.push(words.map(w => w.raw.replace(/\s+/g, '')).join(' ') + (sp.cmt ? '  ' + sp.cmt.replace(/^;?\s*force position after probe and move to pierceheight/, '').trim() : '').replace(/\s+$/, ''));
+    }
+    const i = out.findIndex(l => l.trim());
+    out.splice(i + 1, 0, '(Z moves removed by TDS Plasma app: no probing, no height moves - torch on/off only)');
+    return { text: out.join('\n'), removed };
+  }
+
   const fmt = (v, inch) => { const s = v.toFixed(inch ? 4 : 3).replace(/0+$/, '').replace(/\.$/, ''); return s === '-0' ? '0' : s; };
 
   // opts: scale, rotate (deg CCW), margin (mm), feed (mm/min, optional), pierce (s, optional), name
   function transform(text, opts) {
     const o = Object.assign({ scale: 1, rotate: 0, margin: 1 }, opts || {});
+    let keptIdx = null;
+    if (o.keep && o.keep.length) { const k = keepParts(text, o.keep); text = k.text; keptIdx = k.kept; }
     const lines = text.split(/\r\n|\r|\n/);
     const warn = [];
     const th = o.rotate * Math.PI / 180, c = Math.cos(th) * o.scale, s = Math.sin(th) * o.scale;
@@ -153,7 +237,12 @@
     const gcode = out.join('\n').replace(/\n*$/, '\n');
     const sim = simulate(gcode);
     if (sim.W > 60 * 25.4 || sim.H > 60 * 25.4) warn.push(`Layout is ${(sim.W / 25.4).toFixed(1)} x ${(sim.H / 25.4).toFixed(1)} in - bigger than the 60 x 60 table.`);
-    return { gcode, sim, warnings: warn, inch, W: sim.W, H: sim.H, partW: sim.partW, partH: sim.partH, feedChanged, pierceChanged };
+    // parts in output coordinates (mm), for tap-to-pick
+    const U2 = inch ? 25.4 : 1, B = blocks(gcode.split('\n'));
+    const parts = B.filter(b => b.depth % 2 === 0).map(b => ({ pid: b.pid, p: b.pts.map(q => [q[0] * U2, q[1] * U2]) }));
+    const holes = B.filter(b => b.depth % 2 === 1).length;
+    return { gcode, sim, warnings: warn, inch, W: sim.W, H: sim.H, partW: sim.partW, partH: sim.partH, feedChanged, pierceChanged,
+      parts, nParts: parts.length, nHoles: holes, keptIdx };
   }
 
   // Backplot in mm: cuts/rapids as segments, pierces, time, checks. Handles G2/G3 and G20.
@@ -202,7 +291,7 @@
     return g >= 3;
   }
 
-  const api = { transform, simulate, looksLikeGcode, splitLine };
+  const api = { transform, simulate, looksLikeGcode, splitLine, blocks, keepParts, stripZ };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TDSGcode = api;
 })(typeof self !== 'undefined' ? self : this);

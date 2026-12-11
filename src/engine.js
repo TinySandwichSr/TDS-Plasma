@@ -334,10 +334,10 @@
     loops = uniq;
     let bminx = Infinity, bminy = Infinity, bmaxx = -Infinity, bmaxy = -Infinity;
     for (const l of loops) for (const q of l) { bminx = Math.min(bminx, q[0]); bmaxx = Math.max(bmaxx, q[0]); bminy = Math.min(bminy, q[1]); bmaxy = Math.max(bmaxy, q[1]); }
-    const partW = loops.length ? bmaxx - bminx : 0, partH = loops.length ? bmaxy - bminy : 0;
+    let partW = loops.length ? bmaxx - bminx : 0, partH = loops.length ? bmaxy - bminy : 0;
     const areas = loops.map(l => Math.abs(area(l)));
     const depth = loops.map((l, i) => loops.reduce((s, m, j) => s + (j !== i && areas[j] > areas[i] && inside(l[0], m) ? 1 : 0), 0));
-    const D = o.kerf / 2.0, contours = [];
+    const D = o.kerf / 2.0; let contours = [];
     loops.forEach((l, i) => {
       const hole = depth[i] % 2 === 1;
       let off = offset(l, hole ? -D : D);
@@ -348,10 +348,21 @@
       if (hole) off = off.slice().reverse();
       contours.push({ p: off, hole, depth: depth[i], src: l, srcA: areas[i] });
     });
-    const outers = contours.filter(c => !c.hole);
+    let outers = contours.filter(c => !c.hole);
+    outers.forEach((c, i) => { c.pid = i; });
     for (const c of contours) if (c.hole) {
       const own = outers.filter(ou => ou.srcA > c.srcA && inside(c.src[0], ou.src));
       c.own = own.length ? own.reduce((b, x) => (x.srcA < b.srcA ? x : b)) : null;
+    }
+    const allParts = outers.length;
+    if (o.keep && o.keep.length) {             // cut only the picked parts (and their holes)
+      const K = new Set(o.keep);
+      contours = contours.filter(c => (c.hole ? c.own && K.has(c.own.pid) : K.has(c.pid)));
+      outers = contours.filter(c => !c.hole);
+      if (!outers.length) throw new Error('The picked part is no longer there. Tap Show all.');
+      bminx = bminy = Infinity; bmaxx = bmaxy = -Infinity;
+      for (const c of contours) for (const q of c.src) { bminx = Math.min(bminx, q[0]); bmaxx = Math.max(bmaxx, q[0]); bminy = Math.min(bminy, q[1]); bmaxy = Math.max(bmaxy, q[1]); }
+      partW = bmaxx - bminx; partH = bmaxy - bminy;
     }
     const small = [];
     for (const c of contours) {
@@ -430,7 +441,8 @@
     return {
       gcode, sim, warnings: warn, unit, ins, W, H, F, partW, partH, scale: o.scale, rotate: o.rotate, material: M, nParts, nHoles,
       skipped: opens.map(p => p.map(sh)),
-      contours: order.map(c => ({ hole: c.hole, p: c.p.map(sh), pierce: sh(c.pierce) })),
+      contours: order.map(c => ({ hole: c.hole, pid: c.hole ? (c.own ? c.own.pid : null) : c.pid, p: c.p.map(sh), pierce: sh(c.pierce) })),
+      allParts,
     };
   }
 
