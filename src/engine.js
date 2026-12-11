@@ -199,6 +199,7 @@
   }
 
   function readPaths(parsed, tol) {
+    if (parsed.paths) return parsed.paths.map(([p, c]) => [p.map(q => q.slice()), c]);   // SVG / STL importers
     let out = [];
     for (const e of parsed.ents) out = out.concat(flatten(e, tol, parsed.blocks, null));
     return out;
@@ -289,7 +290,7 @@
     const M = Object.assign({}, MATERIALS[o.material]);
     if (o.feed) { M.F = o.feed; M.ok = true; }
     if (o.pierce) M.pierce = o.pierce;
-    const warn = [];
+    const warn = (parsed.notes || []).slice();
     const ins = parsed.units;
     let raw = readPaths(parsed, 1e-3);
     if (!raw.length) throw new Error('No geometry found in the DXF.');

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="480" viewBox="0 0 768 480">
+ <rect x="0" y="0" width="768" height="480" rx="48" ry="48"/>
+ <polygon points="300,200 400,150 500,200 450,300 350,300"/>
+ <path d="M100 100 Q150 50 200 100 T300 100 C320 150 280 200 250 220 S150 200 100 100 Z"/>
+ <g transform="rotate(45 600 300)"><rect x="560" y="260" width="80" height="80"/></g>
+</svg>

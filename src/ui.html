@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TDS Plasma</title>
-<meta name="claude:search" content="A phone and tablet tool that turns a DXF drawing into plasma table G-code. Open a DXF, scale or rotate it, pick the material, and check a backplot preview of every pierce, cut and rapid before saving the cut file. Works like a pocket CAM post-processor for a GRBL plasma table.">
+<meta name="claude:search" content="A phone and tablet tool that turns a DXF, SVG or flat-part STL into plasma table G-code. Open a drawing, scale or rotate it, pick the material, and check a backplot preview of every pierce, cut and rapid before saving the cut file. Works like a pocket CAM post-processor for a GRBL plasma table.">
 <meta name="theme-color" content="#1b2226">
 <style>
 /* VOICE: shop-floor tool, direct, no fluff, big touch targets for gloved thumbs.
@@ -64,12 +64,12 @@ input[type=file]{display:none}
 </head>
 <body>
 <header><h1>TDS Plasma</h1><span class="file" id="fileName">Sample part</span>
-<button class="pri" id="openBtn" type="button">Open DXF</button><input type="file" id="fileIn" accept=".dxf,.DXF,application/dxf,image/vnd.dxf,*/*"></header>
+<button class="pri" id="openBtn" type="button">Open file</button><input type="file" id="fileIn" accept=".dxf,.svg,.stl,.DXF,.SVG,.STL,application/dxf,image/vnd.dxf,image/svg+xml,model/stl,application/sla,*/*"></header>
 <main>
   <section class="view" id="view" aria-label="Backplot preview">
     <canvas id="cv"></canvas>
     <div class="legend"><span><i style="border-color:var(--cut)"></i>Cut</span><span><i style="border-color:var(--rapid);border-top-style:dotted"></i>Rapid</span><span><i style="border-color:#3a8fd9;border-top-style:dashed"></i>Skipped (open)</span><span>✕ Pierce</span><span style="color:#5fd08f">● Zero</span></div>
-    <div class="drop">Drop the DXF here</div>
+    <div class="drop">Drop a DXF, SVG or STL here</div>
   </section>
   <aside class="side">
     <div class="read" id="read"></div>
@@ -97,7 +97,7 @@ input[type=file]{display:none}
     </div>
     <div>
       <label class="t" for="units">Drawing units</label>
-      <select id="units"><option value="auto">Auto (from the DXF)</option><option value="in">Inches</option><option value="mm">Millimetres</option></select>
+      <select id="units"><option value="auto">Auto (from the file)</option><option value="in">Inches</option><option value="mm">Millimetres</option></select>
     </div>
     <div class="gaps" id="gapBox">
       <label class="t" for="gapIn">Close small gaps</label>
@@ -126,9 +126,10 @@ input[type=file]{display:none}
   </aside>
 </main>
 <script>/*ENGINE*/</script>
+<script>/*IMPORTERS*/</script>
 <script>
 {
-const E = window.TDSPlasma, $ = id => document.getElementById(id);
+const E = window.TDSPlasma, T = window.TDSImport, $ = id => document.getElementById(id);
 const SAMPLE = /*SAMPLE*/;
 const st = { text: SAMPLE, parsed: E.parseDXF(SAMPLE), file: 'Sample part.dxf', sample: true, scale: 1, rotate: 0, closeGaps: 0, units: 'auto', res: null, base: null };
 let mat = '16ga';
@@ -224,15 +225,30 @@ function draw() {
 const ro = new ResizeObserver(draw); ro.observe(cv);
 
 // ---------- files
-function load(text, name) {
+function load(data, name) {
   try {
-    const parsed = E.parseDXF(text);
-    if (!parsed.ents.length) throw new Error('That file has no drawing entities. Is it a DXF?');
-    Object.assign(st, { text, parsed, file: name, sample: false, scale: 1, rotate: 0, closeGaps: 0, units: 'auto' });
-    $('units').value = 'auto'; $('pname').value = ''; $('fileName').textContent = name; run();
-  } catch (err) { $('msg').textContent = err.message; $('msg').classList.add('err'); }
+    const head = typeof data === 'string' ? data.slice(0, 2000) : new TextDecoder().decode(new Uint8Array(data, 0, Math.min(2000, data.byteLength)));
+    const kind = T.detectKind(name, head);
+    let parsed;
+    if (kind === 'stl') parsed = T.importSTL(typeof data === 'string' ? new TextEncoder().encode(data).buffer : data);
+    else {
+      const text = typeof data === 'string' ? data : new TextDecoder().decode(data);
+      if (kind === 'svg') parsed = T.importSVG(text);
+      else if (kind === 'dxf') { parsed = E.parseDXF(text); if (!parsed.ents.length) throw new Error('That DXF has no drawing in it.'); }
+      else throw new Error('That file type is not supported. Use a DXF, SVG or STL.');
+    }
+    if (parsed.paths && !parsed.paths.length) throw new Error('No shapes were found in that file.');
+    Object.assign(st, { parsed, file: name, kind, sample: false, scale: 1, rotate: 0, closeGaps: 0, units: 'auto' });
+    $('units').value = 'auto'; $('units').disabled = kind === 'svg';
+    $('pname').value = ''; $('fileName').textContent = name; run();
+  } catch (err) { $('msg').textContent = err.message; $('msg').classList.remove('err'); $('msg').classList.add('err'); }
 }
-function readFile(f) { if (!f) return; const fr = new FileReader(); fr.onload = () => load(fr.result, f.name); fr.readAsText(f); }
+function readFile(f) {
+  if (!f) return; const fr = new FileReader(); fr.onload = () => load(fr.result, f.name);
+  fr.onerror = () => { $('msg').textContent = 'Could not read that file.'; $('msg').classList.add('err'); };
+  fr.readAsArrayBuffer(f);
+}
+window.tdsLoad = load;   // used by the test page
 $('openBtn').addEventListener('click', () => $('fileIn').click());
 $('fileIn').addEventListener('change', e => { readFile(e.target.files[0]); e.target.value = ''; });
 const view = $('view');
