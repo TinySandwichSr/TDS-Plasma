@@ -447,7 +447,11 @@ input[type=file]{display:none}
       : (([x, y]) => { const X = x * k, Y = y * k; return [X * cr - Y * sr, X * sr + Y * cr]; });
     const paths = raw.map(([p, c]) => [p.map(tfm), c]);
     const ch = chain(paths, 0.05, o.closeGaps * 25.4);
-    let loops = ch.loops; const opens = ch.opens;
+    let loops = ch.loops;
+    // Specks: open bits under 0.25 mm long (CAD/trace leftovers) can't be cut; drop them quietly.
+    const plen = p => { let L = 0; for (let i = 0; i < p.length - 1; i++) L += dist(p[i], p[i + 1]); return L; };
+    const opens = ch.opens.filter(p => plen(p) >= 0.25);
+    if (opens.length < ch.opens.length) warn.push(`${ch.opens.length - opens.length} tiny open speck(s) under 0.25 mm were ignored.`);
     if (ch.autoclosed) warn.push(`${ch.autoclosed} contour(s) had a small gap and were closed with a straight line - check them in the sim.`);
     let gapList = [];
     if (opens.length) {
