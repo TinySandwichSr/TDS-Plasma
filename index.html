@@ -46,6 +46,7 @@ label.t{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
 button,select,input{font:inherit;font-size:16px;color:inherit}
 button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.hdr{background:#2c363b;border-color:#3a454b;color:#e6ebe9}
 button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 button:disabled{opacity:.45;cursor:default}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
@@ -79,8 +80,8 @@ input[type=file]{display:none}
 </style>
 </head>
 <body>
-<header><h1>TDS Plasma</h1><span class="file" id="fileName">Sample part</span>
-<button class="pri" id="openBtn" type="button">Open file</button><input type="file" id="fileIn" accept=".dxf,.svg,.stl,.gcode,.nc,.tap,.ngc,.txt,.DXF,.SVG,.STL,.NC,.GCODE,.TAP,application/dxf,image/vnd.dxf,image/svg+xml,model/stl,application/sla,*/*"></header>
+<header><h1>TDS Plasma</h1><span class="file" id="fileName">Gear (sample)</span>
+<button type="button" id="shapesBtn" class="hdr">Shapes</button><button class="pri" id="openBtn" type="button">Open file</button><input type="file" id="fileIn" accept=".dxf,.svg,.stl,.gcode,.nc,.tap,.ngc,.txt,.DXF,.SVG,.STL,.NC,.GCODE,.TAP,application/dxf,image/vnd.dxf,image/svg+xml,model/stl,application/sla,*/*"></header>
 <main>
   <section class="view" id="view" aria-label="Backplot preview">
     <canvas id="cv"></canvas>
@@ -150,6 +151,16 @@ input[type=file]{display:none}
     </details>
   </aside>
 </main>
+<div class="sheet" id="shapeSheet" role="dialog" aria-modal="true" aria-labelledby="shapeT">
+  <div class="box">
+    <h2 id="shapeT">Shapes</h2>
+    <div class="seg" id="shapeKinds" role="group" aria-label="Shape"></div>
+    <div id="shapeFields" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px"></div>
+    <p class="note">Sizes in inches. Set the center hole to 0 for none. After you pick it, you can still scale, rotate and choose the material.</p>
+    <div class="row"><button class="pri" type="button" id="shapeUse" style="flex:1">Use this shape</button><button type="button" id="shapeCancel">Cancel</button></div>
+    <div class="msg" id="shapeMsg" role="status"></div>
+  </div>
+</div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetT">
   <div class="box">
     <h2 id="sheetT">Email the G-code</h2>
@@ -1272,11 +1283,100 @@ input[type=file]{display:none}
   else root.TDSGcode = api;
 })(typeof self !== 'undefined' ? self : this);
 </script>
+<script>/* TDS plasma shape library: simple parametric parts, sizes in inches.
+ * make(kind, params) -> { paths: [[points_mm, closed]], units: 4, notes: [], kind: 'shape' }
+ */
+(function (root) {
+  'use strict';
+  const IN = 25.4, TAU = Math.PI * 2;
+
+  const SHAPES = {
+    gear: { label: 'Gear', fields: [['od', 'Outside diameter', 4], ['teeth', 'Teeth', 16, 1], ['hole', 'Center hole', 1]] },
+    square: { label: 'Square', fields: [['size', 'Side', 4], ['r', 'Corner radius', 0], ['hole', 'Center hole', 0]] },
+    rectangle: { label: 'Rectangle', fields: [['w', 'Width', 6], ['h', 'Height', 3], ['r', 'Corner radius', 0.25], ['hole', 'Center hole', 0]] },
+    circle: { label: 'Circle', fields: [['d', 'Diameter', 4], ['hole', 'Center hole', 0]] },
+    star: { label: 'Star', fields: [['d', 'Point-to-point diameter', 5], ['points', 'Points', 5, 1], ['inner', 'Inner size (%)', 45, 1], ['hole', 'Center hole', 0]] },
+  };
+
+  const close = p => (p.push(p[0].slice()), p);
+  function circle(r, cx = 0, cy = 0) {
+    const n = Math.max(48, Math.ceil(TAU * r / 0.5)), p = [];
+    for (let i = 0; i < n; i++) p.push([cx + r * Math.cos(TAU * i / n), cy + r * Math.sin(TAU * i / n)]);
+    return close(p);
+  }
+  function roundRect(w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2 - 1e-6, h / 2 - 1e-6));
+    if (r <= 0) return close([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]]);
+    const p = [], seg = Math.max(8, Math.ceil(Math.PI / 2 * r / 0.5));
+    const corners = [[w / 2 - r, -h / 2 + r, -Math.PI / 2], [w / 2 - r, h / 2 - r, 0], [-w / 2 + r, h / 2 - r, Math.PI / 2], [-w / 2 + r, -h / 2 + r, Math.PI]];
+    for (const [cx, cy, a0] of corners) for (let i = 0; i <= seg; i++) { const a = a0 + Math.PI / 2 * i / seg; p.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
+    return close(p);
+  }
+  // Spur gear with involute flanks (20 deg pressure angle), sized by outside diameter.
+  function gear(od, z) {
+    z = Math.max(6, Math.round(z));
+    const m = od / (z + 2), rp = m * z / 2, ra = rp + m, rf = Math.max(rp - 1.25 * m, m * 0.5);
+    const rb = rp * Math.cos(20 * Math.PI / 180);
+    const inv = a => Math.tan(a) - a;
+    const half = Math.PI / (2 * z) + inv(Math.acos(rb / rp));       // half tooth angle at the base circle
+    const flank = [], N = 8, r0 = Math.max(rb, rf);
+    for (let i = 0; i <= N; i++) {
+      const r = r0 + (ra - r0) * i / N, a = Math.acos(Math.min(1, rb / r));
+      flank.push([r, Math.max(0.002, half - inv(a))]);                                // (radius, angle offset from tooth center)
+    }
+    const p = [], step = TAU / z;
+    for (let k = 0; k < z; k++) {
+      const c = k * step;
+      const pt = (r, a) => [r * Math.cos(a), r * Math.sin(a)];
+      p.push(pt(rf, c - step / 2 + 0.0001));                         // root, between teeth
+      p.push(pt(rf, c - flank[0][1]));
+      for (const [r, off] of flank) p.push(pt(r, c - off));          // rising flank
+      const tipA = flank[N][1], tn = 4;
+      for (let i = 1; i < tn; i++) p.push(pt(ra, c - tipA + 2 * tipA * i / tn));   // tip land
+      for (let i = N; i >= 0; i--) p.push(pt(flank[i][0], c + flank[i][1]));       // falling flank
+      p.push(pt(rf, c + flank[0][1]));
+      p.push(pt(rf, c + step / 2 - 0.0001));
+    }
+    return close(p);
+  }
+  function star(d, n, innerPct) {
+    n = Math.max(3, Math.round(n));
+    const ro = d / 2, ri = ro * Math.max(5, Math.min(95, innerPct)) / 100, p = [];
+    for (let i = 0; i < 2 * n; i++) { const a = Math.PI / 2 + Math.PI * i / n, r = i % 2 ? ri : ro; p.push([r * Math.cos(a), r * Math.sin(a)]); }
+    return close(p);
+  }
+
+  function make(kind, prm) {
+    const S = SHAPES[kind]; if (!S) throw new Error('Unknown shape');
+    const v = {}; for (const [k, , d] of S.fields) { const x = parseFloat(prm && prm[k]); v[k] = isFinite(x) ? x : d; }
+    const notes = [], mm = x => x * IN;
+    let outer, size;
+    switch (kind) {
+      case 'gear': outer = gear(mm(v.od), v.teeth); size = v.od; break;
+      case 'square': outer = roundRect(mm(v.size), mm(v.size), mm(v.r)); size = v.size; break;
+      case 'rectangle': outer = roundRect(mm(v.w), mm(v.h), mm(v.r)); size = Math.min(v.w, v.h); break;
+      case 'circle': outer = circle(mm(v.d) / 2); size = v.d; break;
+      case 'star': outer = star(mm(v.d), v.points, v.inner); size = v.d * v.inner / 100; break;
+    }
+    if (!(size > 0)) throw new Error('Sizes must be bigger than zero.');
+    const paths = [[outer, true]];
+    if (v.hole > 0) {
+      if (v.hole >= size * 0.95) notes.push('The center hole is as big as the part, so it was left out.');
+      else paths.push([circle(mm(v.hole) / 2), true]);
+    }
+    return { paths, units: 4, notes, kind: 'shape', shape: kind, values: v };
+  }
+
+  const api = { SHAPES, make };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.TDSShapes = api;
+})(typeof self !== 'undefined' ? self : this);
+</script>
 <script>
 {
 const E = window.TDSPlasma, T = window.TDSImport, G = window.TDSGcode, $ = id => document.getElementById(id);
-const SAMPLE = "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n1\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLWPOLYLINE\n8\n0\n90\n8\n70\n1\n10\n0.5\n20\n0\n10\n7.5\n20\n0\n42\n0.41421356237309503\n10\n8\n20\n0.5\n10\n8\n20\n4.5\n42\n0.41421356237309503\n10\n7.5\n20\n5\n10\n0.5\n20\n5\n42\n0.41421356237309503\n10\n0\n20\n4.5\n10\n0\n20\n0.5\n42\n0.41421356237309503\n0\nCIRCLE\n8\n0\n10\n1\n20\n1\n30\n0\n40\n0.25\n0\nCIRCLE\n8\n0\n10\n7\n20\n1\n30\n0\n40\n0.25\n0\nCIRCLE\n8\n0\n10\n4\n20\n2.5\n30\n0\n40\n1.0\n0\nCIRCLE\n8\n0\n10\n1\n20\n4\n30\n0\n40\n0.125\n0\nLWPOLYLINE\n8\n0\n90\n4\n70\n1\n10\n3\n20\n3.6\n10\n5\n20\n3.6\n10\n5\n20\n4.2\n10\n3\n20\n4.2\n0\nENDSEC\n0\nEOF\n";
-const st = { keep: [], parts: [], full: null, text: SAMPLE, parsed: E.parseDXF(SAMPLE), file: 'Sample part.dxf', sample: true, scale: 1, rotate: 0, closeGaps: 0, units: 'auto', res: null, base: null };
+const SH = window.TDSShapes;
+const st = { keep: [], parts: [], full: null, parsed: SH.make('gear', {}), kind: 'shape', file: 'Gear.dxf', sample: true, scale: 1, rotate: 0, closeGaps: 0, units: 'auto', res: null, base: null };
 let mat = '16ga';
 try { const m = localStorage.getItem('tds.mat'); if (m && E.MATERIALS[m]) mat = m; } catch (e) {}
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1442,6 +1542,34 @@ cv.addEventListener('pointerup', e => {
 });
 const ro = new ResizeObserver(draw); ro.observe(cv);
 
+// ---------- shape library
+let shapeKind = 'gear';
+const shapeVals = {};
+try { Object.assign(shapeVals, JSON.parse(localStorage.getItem('tds.shapes') || '{}')); } catch (e) {}
+function shapeForm() {
+  $('shapeKinds').innerHTML = Object.entries(SH.SHAPES).map(([k, d]) => `<button type="button" data-k="${k}" aria-pressed="${k === shapeKind}">${esc(d.label)}</button>`).join('');
+  const v = shapeVals[shapeKind] || {};
+  $('shapeFields').innerHTML = SH.SHAPES[shapeKind].fields.map(([k, label, d, isInt]) =>
+    `<div><label class="t" for="sf_${k}">${esc(label)}</label><div class="unit"><input type="number" id="sf_${k}" data-k="${k}" inputmode="decimal" step="${isInt ? 1 : 'any'}" min="0" value="${esc(v[k] ?? d)}"><span>${isInt ? '' : 'in'}</span></div></div>`).join('');
+}
+$('shapesBtn').addEventListener('click', () => { $('shapeMsg').textContent = ''; shapeForm(); $('shapeSheet').classList.add('on'); });
+$('shapeCancel').addEventListener('click', () => $('shapeSheet').classList.remove('on'));
+$('shapeSheet').addEventListener('click', e => { if (e.target === $('shapeSheet')) $('shapeSheet').classList.remove('on'); });
+$('shapeKinds').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; shapeKind = b.dataset.k; shapeForm(); });
+$('shapeUse').addEventListener('click', () => {
+  const v = {}; for (const i of $('shapeFields').querySelectorAll('input')) v[i.dataset.k] = i.value;
+  try {
+    const parsed = SH.make(shapeKind, v);
+    shapeVals[shapeKind] = v; try { localStorage.setItem('tds.shapes', JSON.stringify(shapeVals)); } catch (e) {}
+    const d = SH.SHAPES[shapeKind], pv = parsed.values;
+    const label = shapeKind === 'gear' ? `Gear ${pv.od} in ${pv.teeth}T` : shapeKind === 'rectangle' ? `Rectangle ${pv.w} x ${pv.h} in` : shapeKind === 'square' ? `Square ${pv.size} in` : shapeKind === 'circle' ? `Circle ${pv.d} in` : `Star ${pv.points}pt ${pv.d} in`;
+    Object.assign(st, { keep: [], full: null, parsed, gtext: null, kind: 'shape', file: label + '.dxf', sample: false, scale: 1, rotate: 0, closeGaps: 0, units: 'auto' });
+    $('units').value = 'auto'; $('units').disabled = true; $('pname').value = ''; $('fileName').textContent = label + (d ? '' : '');
+    $('shapeSheet').classList.remove('on'); run();
+  } catch (err) { $('shapeMsg').textContent = err.message; $('shapeMsg').classList.add('err'); }
+});
+$('units').disabled = true;
+
 // ---------- files
 function load(data, name) {
   try {
@@ -1535,7 +1663,7 @@ function closeSheet() { $('sheet').classList.remove('on'); }
 $('shareBtn').addEventListener('click', () => { if (st.res) openSheet(); });
 for (const b of document.querySelectorAll('.mClose')) b.addEventListener('click', closeSheet);
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) closeSheet(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); $('shapeSheet').classList.remove('on'); } });
 $('mReset').addEventListener('click', () => { delete mail.people; saveMail(); sheetView(); });
 $('mConnect').addEventListener('click', async () => {
   const url = $('mUrl').value.trim(), pin = $('mPin').value.trim();
