@@ -47,7 +47,7 @@ button:disabled{opacity:.45;cursor:default}
 .seg button{padding:0 6px;font-size:15px}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
 .seg button .u{display:block;font-size:11px;font-weight:500;opacity:.75;line-height:1}
-input[type=number],input[type=text],select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;width:100%}
+input[type=number],input[type=text],input[type=url],select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;width:100%}
 .unit{position:relative;flex:1}.unit span{position:absolute;right:10px;top:12px;color:var(--mute);font-size:14px;pointer-events:none}
 .unit input{padding-right:34px}
 .warns{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
@@ -471,8 +471,11 @@ for (const b of document.querySelectorAll('.mClose')) b.addEventListener('click'
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) closeSheet(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); $('shapeSheet').classList.remove('on'); } });
 $('mReset').addEventListener('click', () => { delete mail.people; saveMail(); sheetView(); });
-$('mConnect').addEventListener('click', async () => {
-  const url = $('mUrl').value.trim(), pin = $('mPin').value.trim();
+const findUrl = t => { const m = String(t || '').match(/https:\/\/script\.google(?:usercontent)?\.com\/[^\s"'<>]+/); return m ? m[0].replace(/[).,;]+$/, '') : String(t || '').trim(); };
+$('mUrl').addEventListener('paste', () => setTimeout(() => { $('mUrl').value = findUrl($('mUrl').value); }, 0));
+$('mConnect').addEventListener('click', () => connectMail(findUrl($('mUrl').value), $('mPin').value.replace(/\s+/g, '')));
+async function connectMail(url, pin) {
+  $('mUrl').value = url; $('mPin').value = pin;
   if (/@/.test(url) && !/^https:/.test(url)) { mMsg("That's an email address. This box needs the sender script's Web app URL (starts with https://script.google.com/macros/s/). Recipients are picked on the next screen.", true); return; }
   if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { mMsg('The sender script URL starts with https://script.google.com/macros/s/ and ends with /exec.', true); return; }
   if (!pin) { mMsg('Enter the PIN.', true); return; }
@@ -483,8 +486,18 @@ $('mConnect').addEventListener('click', async () => {
     mail = Object.assign(mail, { url, pin, people: (r.people || []).filter(p => p && p.email).map(p => ({ name: String(p.name || p.email), email: String(p.email) })) });
     if (!mail.last) mail.last = mail.people.slice(0, 1).map(p => p.email);
     saveMail(); mMsg(''); sheetView();
+    return true;
   } catch (err) { mMsg('Could not connect: ' + (err.message || 'no answer') + '. Check the link and PIN, and that you have signal.', true); }
-});
+}
+// One-tap setup link: <app>/#connect=<web app url>&pin=<pin>. The hash never reaches a server and is wiped right away.
+(() => {
+  const h = location.hash.slice(1); if (!h.startsWith('connect=')) return;
+  const q = new URLSearchParams(h); const url = findUrl(q.get('connect')), pin = (q.get('pin') || '').replace(/\s+/g, '');
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  if (!url || !pin) return;
+  openSheet(); $('setup').style.display = 'block'; $('send').style.display = 'none';
+  connectMail(url, pin).then(ok => { if (ok) say('Email is set up on this phone.'); });
+})();
 $('mSend').addEventListener('click', async () => {
   if (!st.res) return;
   const picked = [...$('mWho').querySelectorAll('input:checked')].map(x => mail.people[+x.dataset.i].email);
