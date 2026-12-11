@@ -1,0 +1,16 @@
+# TDS Plasma
+
+Phone and tablet app that turns a DXF into plasma G-code for the TDS Fab table
+(OpenBuilds GRBL/BlackBox, torch height probe, 1.1 mm kerf). Open a DXF, scale, rotate,
+pick the material, check the backplot, save the `.gcode`.
+
+Live app: https://tinysandwichsr.github.io/tds-plasma/ — add it to your home screen; it works offline.
+
+- `index.html`, `sw.js`, `manifest.json`, `icon-*.png`: the built app (served by GitHub Pages).
+- `src/engine.js`: the conversion engine (JS port of the tds-plasma-gcode skill's `dxf2plasma.py`).
+- `src/ui.html`: the app's page, before the engine and sample are inlined.
+- `tools/`: build scripts and test DXFs.
+
+Rebuild: `python3 tools/build.py src/ui.html src/engine.js tools/tests/plate_in.dxf /tmp/app.html && python3 tools/build_pwa.py /tmp/app.html .`
+
+Feeds for 16 ga and 1/8 aluminum are confirmed. The others are starting points, and the G-code header says so.
