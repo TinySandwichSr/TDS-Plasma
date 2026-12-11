@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TDS Plasma</title>
-<meta name="claude:search" content="A phone and tablet tool that turns a DXF, SVG or flat-part STL into plasma table G-code. Open a drawing, scale or rotate it, pick the material, and check a backplot preview of every pierce, cut and rapid before saving the cut file. Works like a pocket CAM post-processor for a GRBL plasma table.">
+<meta name="claude:search" content="A phone and tablet tool that turns a DXF, SVG or flat-part STL into plasma table G-code, or edits an existing G-code program. Open a drawing, scale or rotate it, pick the material, and check a backplot preview of every pierce, cut and rapid before saving the cut file. Works like a pocket CAM post-processor for a GRBL plasma table.">
 <meta name="theme-color" content="#1b2226">
 <style>
 /* VOICE: shop-floor tool, direct, no fluff, big touch targets for gloved thumbs.
@@ -72,12 +72,12 @@ input[type=file]{display:none}
 </head>
 <body>
 <header><h1>TDS Plasma</h1><span class="file" id="fileName">Sample part</span>
-<button class="pri" id="openBtn" type="button">Open file</button><input type="file" id="fileIn" accept=".dxf,.svg,.stl,.DXF,.SVG,.STL,application/dxf,image/vnd.dxf,image/svg+xml,model/stl,application/sla,*/*"></header>
+<button class="pri" id="openBtn" type="button">Open file</button><input type="file" id="fileIn" accept=".dxf,.svg,.stl,.gcode,.nc,.tap,.ngc,.txt,.DXF,.SVG,.STL,.NC,.GCODE,.TAP,application/dxf,image/vnd.dxf,image/svg+xml,model/stl,application/sla,*/*"></header>
 <main>
   <section class="view" id="view" aria-label="Backplot preview">
     <canvas id="cv"></canvas>
     <div class="legend"><span><i style="border-color:var(--cut)"></i>Cut</span><span><i style="border-color:var(--rapid);border-top-style:dotted"></i>Rapid</span><span><i style="border-color:#3a8fd9;border-top-style:dashed"></i>Skipped (open)</span><span>✕ Pierce</span><span style="color:#5fd08f">● Zero</span></div>
-    <div class="drop">Drop a DXF, SVG or STL here</div>
+    <div class="drop">Drop a DXF, SVG, STL or G-code file here</div>
   </section>
   <aside class="side">
     <div class="read" id="read"></div>
@@ -155,9 +155,10 @@ input[type=file]{display:none}
 </div>
 <script>/*ENGINE*/</script>
 <script>/*IMPORTERS*/</script>
+<script>/*GCODE*/</script>
 <script>
 {
-const E = window.TDSPlasma, T = window.TDSImport, $ = id => document.getElementById(id);
+const E = window.TDSPlasma, T = window.TDSImport, G = window.TDSGcode, $ = id => document.getElementById(id);
 const SAMPLE = /*SAMPLE*/;
 const st = { text: SAMPLE, parsed: E.parseDXF(SAMPLE), file: 'Sample part.dxf', sample: true, scale: 1, rotate: 0, closeGaps: 0, units: 'auto', res: null, base: null };
 let mat = '16ga';
@@ -166,9 +167,15 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const n1 = (v, d = 2) => (Math.round(v * 10 ** d) / 10 ** d).toString();
 const baseName = f => f.replace(/\.[^.]+$/, '');
 
-$('mats').innerHTML = Object.entries(E.MATERIALS).map(([k, m]) =>
+let gmat = 'keep';   // material choice when editing a G-code file: keep the file's feeds by default
+$('mats').innerHTML = `<button type="button" data-m="keep" id="keepBtn" hidden>As in file<span class="u">keep feeds</span></button>` + Object.entries(E.MATERIALS).map(([k, m]) =>
   `<button type="button" data-m="${k}" aria-pressed="${k === mat}">${esc(m.label)}<span class="u">${m.ok ? 'F' + m.F + ' confirmed' : 'F' + m.F + ' guess'}</span></button>`).join('');
-$('mats').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; mat = b.dataset.m; try { localStorage.setItem('tds.mat', mat); } catch (er) {} run(); });
+$('mats').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (st.kind === 'gcode') gmat = b.dataset.m;
+  else { mat = b.dataset.m; try { localStorage.setItem('tds.mat', mat); } catch (er) {} }
+  run();
+});
 
 function opts(extra) {
   const num = id => { const v = parseFloat($(id).value); return isFinite(v) && v > 0 ? v : undefined; };
@@ -178,11 +185,21 @@ function opts(extra) {
 }
 function run() {
   $('msg').textContent = ''; $('msg').classList.remove('err');
-  for (const b of $('mats').children) b.setAttribute('aria-pressed', b.dataset.m === mat);
-  const M = E.MATERIALS[mat];
-  $('matNote').textContent = `${M.note}. Pierce ${M.pierce} s, pierce height ${M.ph} mm, cut height ${M.ch} mm.` + (M.ok ? '' : ' Feed is a starting point, not confirmed on the table.');
+  const gm = st.kind === 'gcode', cur = gm ? gmat : mat;
+  $('keepBtn').hidden = !gm;
+  for (const b of $('mats').children) b.setAttribute('aria-pressed', b.dataset.m === cur);
+  const M = E.MATERIALS[cur];
+  if (gm && !M) $('matNote').textContent = "Editing a G-code file: its feeds, pierce delay and heights are kept. Pick a material to swap in that material's feed and pierce delay (heights stay as in the file).";
+  else $('matNote').textContent = `${M.note}. Pierce ${M.pierce} s, pierce height ${M.ph} mm, cut height ${M.ch} mm.` + (M.ok ? '' : ' Feed is a starting point, not confirmed on the table.') + (gm ? ' Only feed and pierce delay are swapped into this G-code; heights stay as in the file.' : '');
   try {
-    st.res = E.convert(st.parsed, opts());
+    if (gm) {
+      const num = id => { const v = parseFloat($(id).value); return isFinite(v) && v > 0 ? v : undefined; };
+      const g = G.transform(st.gtext, { scale: st.scale, rotate: st.rotate, margin: 1,
+        feed: num('feed') || (M ? M.F : undefined), pierce: num('pierce') || (M ? M.pierce : undefined) });
+      const feeds = [...new Set(g.gcode.split('\n').map(l => (/^[^;(]*G0?1\b[^;(]*F([\d.]+)/.exec(l) || [])[1]).filter(Boolean))];
+      st.res = Object.assign(g, { nParts: null, nHoles: null, contours: [], skipped: [],
+        F: M || num('feed') ? Math.round((num('feed') || M.F)) : ((feeds.join('/') || '?') + (g.inch ? ' in/min' : '')), material: M || { ok: true, label: 'Feeds as in file' } });
+    } else st.res = E.convert(st.parsed, opts());
   } catch (err) {
     st.res = null; $('read').innerHTML = ''; $('warns').innerHTML = `<li class="bad">${esc(err.message)}</li>`;
     $('code').textContent = ''; $('saveBtn').disabled = $('copyBtn').disabled = $('shareBtn').disabled = true; draw(); return;
@@ -196,7 +213,7 @@ function run() {
   if (document.activeElement !== $('rotDeg')) $('rotDeg').value = n1(st.rotate, 2);
   $('read').innerHTML = `
     <div class="wide"><span class="big">${n1(r.partW / 25.4)} × ${n1(r.partH / 25.4)} in</span><small>Part size · sheet needed ${n1(r.W / 25.4)} × ${n1(r.H / 25.4)} in from zero</small></div>
-    <div><span class="big">${r.nParts} / ${r.nHoles}</span><small>Parts / holes · ${r.sim.pierces.length} pierces</small></div>
+    ${r.nParts === null ? `<div><span class="big">${r.sim.pierces.length}</span><small>Pierces (edited G-code)</small></div>` : `<div><span class="big">${r.nParts} / ${r.nHoles}</span><small>Parts / holes · ${r.sim.pierces.length} pierces</small></div>`}
     <div><span class="big">${n1(r.sim.min, 1)} min</span><small>${n1(r.sim.cutIn, 0)} in of cut at F${r.F}${r.material.ok ? '' : ' (guess)'}</small></div>`;
   const w = [];
   if (r.sim.issues.length) for (const i of r.sim.issues) w.push(['bad', i]);
@@ -258,16 +275,18 @@ function load(data, name) {
     const head = typeof data === 'string' ? data.slice(0, 2000) : new TextDecoder().decode(new Uint8Array(data, 0, Math.min(2000, data.byteLength)));
     const kind = T.detectKind(name, head);
     let parsed;
-    if (kind === 'stl') parsed = T.importSTL(typeof data === 'string' ? new TextEncoder().encode(data).buffer : data);
+    let gtext = null;
+    if (kind === 'gcode') { gtext = typeof data === 'string' ? data : new TextDecoder().decode(data); parsed = null; }
+    else if (kind === 'stl') parsed = T.importSTL(typeof data === 'string' ? new TextEncoder().encode(data).buffer : data);
     else {
       const text = typeof data === 'string' ? data : new TextDecoder().decode(data);
       if (kind === 'svg') parsed = T.importSVG(text);
       else if (kind === 'dxf') { parsed = E.parseDXF(text); if (!parsed.ents.length) throw new Error('That DXF has no drawing in it.'); }
-      else throw new Error('That file type is not supported. Use a DXF, SVG or STL.');
+      else throw new Error('That file type is not supported. Use a DXF, SVG, STL or G-code (.gcode, .nc, .tap).');
     }
-    if (parsed.paths && !parsed.paths.length) throw new Error('No shapes were found in that file.');
-    Object.assign(st, { parsed, file: name, kind, sample: false, scale: 1, rotate: 0, closeGaps: 0, units: 'auto' });
-    $('units').value = 'auto'; $('units').disabled = kind === 'svg';
+    if (parsed && parsed.paths && !parsed.paths.length) throw new Error('No shapes were found in that file.');
+    Object.assign(st, { parsed, gtext, file: name, kind, sample: false, scale: 1, rotate: 0, closeGaps: 0, units: 'auto' });
+    $('units').value = 'auto'; $('units').disabled = kind === 'svg' || kind === 'gcode'; gmat = 'keep';
     $('pname').value = ''; $('fileName').textContent = name; run();
   } catch (err) { $('msg').textContent = err.message; $('msg').classList.remove('err'); $('msg').classList.add('err'); }
 }

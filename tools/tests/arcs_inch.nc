@@ -1,0 +1,19 @@
+%
+(fusion-like inch program)
+G90 G94 G17
+G20
+G0 X1. Y1.
+M3 S1000
+G4 P1.5
+G1 X2. Y1. F60.
+G3 X2. Y3. I0. J1.
+G1 X1. Y3.
+G2 X1. Y1. R1.
+M5
+G0 X3.5 Y2.
+M3
+G2 X3.5 Y2. I0.25 J0.
+M5
+G0 X0 Y0
+M30
+%

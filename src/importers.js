@@ -294,10 +294,12 @@
   function detectKind(name, firstBytes) {
     const ext = (name.split('.').pop() || '').toLowerCase();
     if (ext === 'svg' || ext === 'stl' || ext === 'dxf') return ext;
+    if (['gcode', 'nc', 'tap', 'ngc', 'cnc', 'gc'].includes(ext)) return 'gcode';
     const head = firstBytes || '';
     if (/<svg[\s>]/i.test(head)) return 'svg';
     if (/^\s*solid\s/i.test(head) && /facet/i.test(head)) return 'stl';
     if (/^\s*0\s*[\r\n]+\s*SECTION/.test(head)) return 'dxf';
+    if (root.TDSGcode ? root.TDSGcode.looksLikeGcode(head) : /^\s*(N\d+\s*)?G\d/im.test(head)) return 'gcode';
     return null;
   }
 

@@ -1,0 +1,208 @@
+/* TDS plasma G-code editor: open an existing plasma program, preview it, scale / rotate it,
+ * re-zero it to the corner, and optionally swap the cut feed and pierce delay.
+ * Everything else in the file (probe, heights, comments, M-codes) is kept as is.
+ * Works in a browser or in Node, no dependencies.
+ */
+(function (root) {
+  'use strict';
+  const NUM = /^[-+]?(\d+\.?\d*|\.\d+)$/;
+  const NOXY = new Set([10, 28, 30, 53, 92]);          // G-codes whose X/Y are not part positions
+
+  // split a line into code words and the comment part (kept verbatim)
+  function splitLine(raw) {
+    let code = '', cmt = '', depth = 0;
+    for (let i = 0; i < raw.length; i++) {
+      const c = raw[i];
+      if (depth === 0 && c === ';') { cmt += raw.slice(i); break; }
+      if (c === '(') depth++;
+      if (depth > 0) cmt += c; else code += c;
+      if (c === ')' && depth > 0) depth--;
+    }
+    const words = [];
+    const re = /([A-Za-z])\s*([-+]?(?:\d+\.?\d*|\.\d+))/g; let m;
+    while ((m = re.exec(code))) words.push({ L: m[1].toUpperCase(), v: parseFloat(m[2]), raw: m[0] });
+    return { words, cmt, code };
+  }
+
+  function arcPoints(x0, y0, x1, y1, cx, cy, cw, n) {
+    let a0 = Math.atan2(y0 - cy, x0 - cx), a1 = Math.atan2(y1 - cy, x1 - cx);
+    const r = Math.hypot(x0 - cx, y0 - cy);
+    if (cw) { while (a1 >= a0 - 1e-12) a1 -= 2 * Math.PI; } else { while (a1 <= a0 + 1e-12) a1 += 2 * Math.PI; }
+    if (Math.hypot(x1 - x0, y1 - y0) < 1e-9) a1 = a0 + (cw ? -2 : 2) * Math.PI;   // full circle
+    const sweep = a1 - a0, k = n || Math.max(4, Math.ceil(Math.abs(sweep) * Math.max(r, 1) / 2));
+    const pts = [];
+    for (let i = 1; i <= k; i++) { const a = a0 + sweep * i / k; pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
+    pts[pts.length - 1] = [x1, y1];
+    return { pts, len: Math.abs(sweep) * r };
+  }
+  function arcCenter(x0, y0, x1, y1, w, cw) {
+    if (w.I !== undefined || w.J !== undefined) return [x0 + (w.I || 0), y0 + (w.J || 0)];
+    if (w.R === undefined) return null;
+    const R = w.R, dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy);
+    if (d < 1e-12) return null;
+    const h = Math.sqrt(Math.max(0, R * R - d * d / 4)), sgn = (cw ? 1 : -1) * (R < 0 ? -1 : 1);
+    return [x0 + dx / 2 + sgn * h * dy / d, y0 + dy / 2 - sgn * h * dx / d];
+  }
+
+  // Walk the program. onMove(type, x0, y0, x1, y1, words, torch, cw) for every XY move (program units).
+  function walk(lines, cb) {
+    let x = 0, y = 0, mode = 1, abs = true, torch = false, inch = false, feed = 0;
+    lines.forEach((raw, idx) => {
+      const { words } = splitLine(raw);
+      if (!words.length) { cb.line && cb.line(idx, null); return; }
+      const g = words.filter(w => w.L === 'G').map(w => w.v);
+      for (const v of g) {
+        if (v === 0 || v === 1 || v === 2 || v === 3) mode = v;
+        if (v === 90) abs = true; if (v === 91) abs = false;
+        if (v === 20) inch = true; if (v === 21) inch = false;
+        if (v === 38.2 || v === 38.3 || v === 38.4 || v === 38.5) mode = -1;   // probe: not an XY move
+      }
+      const M = words.filter(w => w.L === 'M').map(w => w.v);
+      const W = {}; for (const w of words) if (!(w.L in W)) W[w.L] = w.v;
+      if ('F' in W) feed = W.F;
+      const special = g.some(v => NOXY.has(Math.floor(v)) || (v >= 38 && v < 39));
+      let move = null;
+      if (('X' in W || 'Y' in W) && !special && mode >= 0) {
+        const nx = 'X' in W ? (abs ? W.X : x + W.X) : x, ny = 'Y' in W ? (abs ? W.Y : y + W.Y) : y;
+        move = { x0: x, y0: y, x1: nx, y1: ny, mode, torch, feed };
+        x = nx; y = ny;
+      }
+      cb.line && cb.line(idx, { words, W, g, M, move, abs, inch, special, torchBefore: torch });
+      if (M.includes(3) || M.includes(4)) { torch = true; cb.pierce && cb.pierce(x, y, inch); }
+      if (M.includes(5)) torch = false;
+    });
+  }
+
+  const fmt = (v, inch) => { const s = v.toFixed(inch ? 4 : 3).replace(/0+$/, '').replace(/\.$/, ''); return s === '-0' ? '0' : s; };
+
+  // opts: scale, rotate (deg CCW), margin (mm), feed (mm/min, optional), pierce (s, optional), name
+  function transform(text, opts) {
+    const o = Object.assign({ scale: 1, rotate: 0, margin: 1 }, opts || {});
+    const lines = text.split(/\r\n|\r|\n/);
+    const warn = [];
+    const th = o.rotate * Math.PI / 180, c = Math.cos(th) * o.scale, s = Math.sin(th) * o.scale;
+    const R = (px, py) => [c * px - s * py, s * px + c * py];
+    // pass 1: bounds of the transformed cut path (+ pierce points), units, sanity
+    let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity, inchSeen = null, relSeen = false, cuts = 0, specialXY = 0;
+    const grow = p => { minx = Math.min(minx, p[0]); maxx = Math.max(maxx, p[0]); miny = Math.min(miny, p[1]); maxy = Math.max(maxy, p[1]); };
+    walk(lines, {
+      line: (i, L) => {
+        if (!L) return;
+        if (inchSeen === null && L.g.some(v => v === 20 || v === 21)) inchSeen = L.inch;
+        if (!L.abs && L.move) relSeen = true;
+        if (L.special && ('X' in L.W || 'Y' in L.W)) specialXY++;
+        const m = L.move; if (!m || !m.torch || m.mode === 0) return;
+        cuts++;
+        grow(R(m.x0, m.y0)); grow(R(m.x1, m.y1));
+        if (m.mode === 2 || m.mode === 3) {
+          const ctr = arcCenter(m.x0, m.y0, m.x1, m.y1, L.W, m.mode === 2);
+          if (ctr) for (const p of arcPoints(m.x0, m.y0, m.x1, m.y1, ctr[0], ctr[1], m.mode === 2, 36).pts) grow(R(p[0], p[1]));
+        }
+      },
+      pierce: (x, y) => grow(R(x, y)),
+    });
+    if (!cuts) throw new Error('No cutting moves found (nothing between torch on M3 and torch off M5). Is this a plasma program?');
+    if (relSeen) throw new Error('This program uses incremental moves (G91). Only absolute programs (G90) can be edited.');
+    const inch = !!inchSeen, U = inch ? 25.4 : 1;
+    if (specialXY) warn.push(`${specialXY} line(s) with machine or offset moves (G53/G28/G10/G92) were left unchanged.`);
+    const mg = o.margin / U, tx = mg - minx, ty = mg - miny;
+    const T = (px, py) => { const p = R(px, py); return [p[0] + tx, p[1] + ty]; };
+    // pass 2: rewrite
+    const out = [], feedOut = o.feed ? (inch ? o.feed / 25.4 : o.feed) : null;
+    let feedChanged = 0, pierceChanged = 0;
+    walk(lines, {
+      line: (i, L) => {
+        const raw = lines[i];
+        if (!L) { out.push(raw); return; }
+        const sp = splitLine(raw);
+        let words = sp.words.map(w => ({ L: w.L, v: w.v }));
+        const m = L.move;
+        if (m) {
+          const park = m.mode === 0 && Math.abs(m.x1) < 1e-9 && Math.abs(m.y1) < 1e-9 && !m.torch;
+          const p = park ? [0, 0] : T(m.x1, m.y1);
+          const setW = (Lt, v, after) => {
+            const w = words.find(q => q.L === Lt);
+            if (w) w.v = v;
+            else { const k = words.findIndex(q => q.L === after); words.splice(k >= 0 ? k + 1 : words.length, 0, { L: Lt, v }); }
+          };
+          setW('X', p[0], 'G'); setW('Y', p[1], 'X');
+          if (m.mode === 2 || m.mode === 3) {
+            if ('I' in L.W || 'J' in L.W) {
+              const ij = R(L.W.I || 0, L.W.J || 0);
+              setW('I', ij[0], 'Y'); setW('J', ij[1], 'I');
+            } else if ('R' in L.W) setW('R', L.W.R * o.scale, 'Y');
+          }
+        }
+        if (feedOut && L.torchBefore && L.W.F !== undefined && L.g.every(v => v !== 0)) {
+          const w = words.find(q => q.L === 'F'); w.v = feedOut; feedChanged++;
+        }
+        if (o.pierce && L.g.includes(4)) { const w = words.find(q => q.L === 'P'); if (w) { w.v = o.pierce; pierceChanged++; } }
+        // rebuild the code part only if something changed; keep comments where they were
+        const changed = words.some((w, k) => !sp.words[k] || sp.words[k].L !== w.L || Math.abs(sp.words[k].v - w.v) > 1e-12) || words.length !== sp.words.length;
+        if (!changed) { out.push(raw); return; }
+        const code = words.map(w => w.L + (['G', 'M', 'N', 'T'].includes(w.L) ? String(w.v) : w.L === 'F' ? String(Math.round(w.v * (inch ? 100 : 1)) / (inch ? 100 : 1)) : fmt(w.v, inch && w.L !== 'P'))).join(' ');
+        const cmt = sp.cmt ? (sp.cmt.startsWith(';') ? '  ' + sp.cmt : ' ' + sp.cmt) : '';
+        out.push(code + cmt);
+      },
+    });
+    // a cut move without F on the M3 line keeps the old modal feed: also replace F on the first G1 after a pierce
+    if (feedOut && !feedChanged) warn.push('No cut feed (F on a G1 after torch on) was found to replace; the file\'s feeds were kept.');
+    if (o.pierce && !pierceChanged) warn.push('No pierce delay (G4 P..) was found to replace.');
+    if (o.scale !== 1) warn.push(`Scaled ${+(o.scale * 100).toFixed(2)}%: the kerf allowance already in this file was scaled too, so parts come out about ${Math.abs((o.scale - 1) * 0.55).toFixed(2)} mm per side ${o.scale > 1 ? 'big' : 'small'} (with a 1.1 mm kerf). Re-make it from the drawing if that matters.`);
+    if (o.scale !== 1 || o.rotate) out.splice(out.findIndex(l => l.trim()) + 1, 0, `(Edited by TDS Plasma app: scaled ${+(o.scale * 100).toFixed(2)}%, rotated ${+o.rotate.toFixed(2)} deg, re-zeroed)`);
+    const gcode = out.join('\n').replace(/\n*$/, '\n');
+    const sim = simulate(gcode);
+    if (sim.W > 60 * 25.4 || sim.H > 60 * 25.4) warn.push(`Layout is ${(sim.W / 25.4).toFixed(1)} x ${(sim.H / 25.4).toFixed(1)} in - bigger than the 60 x 60 table.`);
+    return { gcode, sim, warnings: warn, inch, W: sim.W, H: sim.H, partW: sim.partW, partH: sim.partH, feedChanged, pierceChanged };
+  }
+
+  // Backplot in mm: cuts/rapids as segments, pierces, time, checks. Handles G2/G3 and G20.
+  function simulate(gcode) {
+    const lines = gcode.split('\n');
+    const cuts = [], rapids = [], pierces = [], issues = [];
+    let cut = 0, tc = 0, tr = 0, td = 0, minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
+    let feed = 0;
+    const grow = (x, y) => { minx = Math.min(minx, x); maxx = Math.max(maxx, x); miny = Math.min(miny, y); maxy = Math.max(maxy, y); };
+    walk(lines, {
+      line: (i, L) => {
+        if (!L) return;
+        const U = L.inch ? 25.4 : 1;
+        if (L.W.F !== undefined) feed = L.W.F * U;
+        if (L.g.includes(4) && L.W.P !== undefined) td += L.W.P;
+        const m = L.move; if (!m) return;
+        const x0 = m.x0 * U, y0 = m.y0 * U, x1 = m.x1 * U, y1 = m.y1 * U, d = Math.hypot(x1 - x0, y1 - y0);
+        if (m.mode === 0) {
+          if (m.torch && d > 0) issues.push(`line ${i + 1}: rapid with torch ON`);
+          if (d > 0) rapids.push([x0, y0, x1, y1]); tr += d / 8000 * 60; return;
+        }
+        if (!m.torch && d > 0) issues.push(`line ${i + 1}: feed move with torch OFF`);
+        let segs = [[x0, y0, x1, y1]], len = d;
+        if (m.mode === 2 || m.mode === 3) {
+          const ctr = arcCenter(m.x0, m.y0, m.x1, m.y1, L.W, m.mode === 2);
+          if (ctr) {
+            const a = arcPoints(x0, y0, x1, y1, ctr[0] * U, ctr[1] * U, m.mode === 2);
+            segs = []; let px = x0, py = y0;
+            for (const p of a.pts) { segs.push([px, py, p[0], p[1]]); px = p[0]; py = p[1]; }
+            len = a.len;
+          }
+        }
+        if (m.torch) { for (const sg of segs) { cuts.push(sg); grow(sg[0], sg[1]); grow(sg[2], sg[3]); } cut += len; }
+        tc += len / Math.max(feed, 1) * 60;
+      },
+      pierce: (x, y, inch) => { const U = inch ? 25.4 : 1; pierces.push([x * U, y * U]); grow(x * U, y * U); },
+    });
+    if (!isFinite(minx)) { minx = miny = 0; maxx = maxy = 1; }
+    return { cuts, rapids, pierces, issues, cutIn: cut / 25.4, min: (tc + tr + td) / 60,
+      W: Math.max(maxx, 1), H: Math.max(maxy, 1), partW: maxx - minx, partH: maxy - miny, minx, miny };
+  }
+
+  function looksLikeGcode(head) {
+    const lines = head.split(/\r?\n/).slice(0, 80);
+    const g = lines.filter(l => /^\s*(N\d+\s*)?[GM]\d/i.test(l) || /^\s*[XY][-+.\d]/i.test(l)).length;
+    return g >= 3;
+  }
+
+  const api = { transform, simulate, looksLikeGcode, splitLine };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.TDSGcode = api;
+})(typeof self !== 'undefined' ? self : this);
