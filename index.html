@@ -1568,7 +1568,7 @@ $('mSend').addEventListener('click', async () => {
     const r = await res.json();
     if (!r.ok) throw new Error(r.error || 'Not sent.');
     mail.last = picked; mail.other = $('mOther').value.trim(); saveMail();
-    closeSheet(); say(`Emailed ${name} to ${to.join(', ')}.`);
+    mMsg(''); closeSheet(); say(`Emailed ${name} to ${to.join(', ')}.`);
   } catch (err) { mMsg('Not sent: ' + (err.message || 'no answer') + '. If you have no signal, use Save and email it later.', true); }
   finally { $('mSend').disabled = false; }
 });
