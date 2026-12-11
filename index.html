@@ -112,7 +112,8 @@ input[type=file]{display:none}
     </div>
     <ul class="warns" id="warns"></ul>
     <div class="row">
-      <button class="pri" type="button" id="saveBtn" style="flex:1">Save G-code</button>
+      <button class="pri" type="button" id="shareBtn" style="flex:1">Email / share</button>
+      <button type="button" id="saveBtn">Save</button>
       <button type="button" id="copyBtn">Copy</button>
     </div>
     <div class="msg" id="msg" role="status"></div>
@@ -952,9 +953,9 @@ function run() {
     st.res = E.convert(st.parsed, opts());
   } catch (err) {
     st.res = null; $('read').innerHTML = ''; $('warns').innerHTML = `<li class="bad">${esc(err.message)}</li>`;
-    $('code').textContent = ''; $('saveBtn').disabled = $('copyBtn').disabled = true; draw(); return;
+    $('code').textContent = ''; $('saveBtn').disabled = $('copyBtn').disabled = $('shareBtn').disabled = true; draw(); return;
   }
-  const r = st.res; $('saveBtn').disabled = $('copyBtn').disabled = false;
+  const r = st.res; $('saveBtn').disabled = $('copyBtn').disabled = $('shareBtn').disabled = false;
   // remember the part size at 100% for the width/height boxes
   st.base = { w: r.partW / st.scale / 25.4, h: r.partH / st.scale / 25.4 };
   if (document.activeElement !== $('scalePct')) $('scalePct').value = n1(st.scale * 100, 3);
@@ -1070,21 +1071,41 @@ const fileOut = () => (($('pname').value.trim() || baseName(st.file)).replace(/[
 let dl = null;
 if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { dl = d; }).catch(() => {});
 const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+const APP_URL = 'https://tinysandwichsr.github.io/TDS-Plasma/';
+const say = (t, bad) => { const m = $('msg'); m.textContent = t; m.classList.toggle('err', !!bad); };
+function download(name, text) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/octet-stream' })); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
 $('saveBtn').addEventListener('click', async () => {
   if (!st.res) return;
-  const name = fileOut(), msg = $('msg'); msg.classList.remove('err');
+  const name = fileOut();
   try {
-    if (dl) { await dl.save({ filename: name, data: st.res.gcode }); msg.textContent = `Saved ${name}.`; return; }
-    if (!inFrame) {
-      const f = new File([st.res.gcode], name, { type: 'text/plain' });
-      if (navigator.canShare && navigator.canShare({ files: [f] }) && /Mobi|Android|iPhone|iPad/.test(navigator.userAgent)) {
-        await navigator.share({ files: [f], title: name }); msg.textContent = `Sent ${name}.`; return;
-      }
-      const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; document.body.appendChild(a); a.click();
-      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); msg.textContent = `Saved ${name}.`; return;
-    }
-    throw new Error('Saving a file is not available here. Use Copy instead.');
-  } catch (err) { if (err && err.name === 'AbortError') return; msg.textContent = err.message || 'Save was cancelled.'; msg.classList.add('err'); }
+    if (dl) { await dl.save({ filename: name, data: st.res.gcode }); say(`Saved ${name}.`); return; }
+    if (inFrame) throw new Error('blocked');
+    download(name, st.res.gcode);
+    say(`Saved ${name} to your Downloads (on iPhone: the Files app, Downloads). Attach it to an email from there, or use Email / share.`);
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    say(inFrame ? `Saving isn't allowed in this view. Open the app at ${APP_URL} and save from there, or use Copy.` : 'Save did not work on this phone. Use Email / share instead.', true);
+  }
+});
+// Android Chrome only shares certain file types (.txt yes, .gcode no), so fall back to .txt there.
+$('shareBtn').addEventListener('click', async () => {
+  if (!st.res) return;
+  const name = fileOut(), base = name.replace(/\.gcode$/, '');
+  if (inFrame || !navigator.share) { say(`Sharing isn't available here. Use Save, then attach the file to your email${inFrame ? `, or open the app at ${APP_URL}` : ''}.`, true); return; }
+  const tries = [new File([st.res.gcode], name, { type: 'text/plain' }), new File([st.res.gcode], base + '.txt', { type: 'text/plain' })];
+  const f = tries.find(x => { try { return navigator.canShare && navigator.canShare({ files: [x] }); } catch (e) { return false; } });
+  if (!f) { say('This phone cannot attach files from a web page. Use Save, then attach the file from Downloads.', true); return; }
+  try {
+    await navigator.share({ files: [f], title: name, text: `${name} - ${st.res.nParts} part(s), ${st.res.material.label}` });
+    say(f.name === name ? `Shared ${name}.` : `Shared as ${f.name}, because this phone won't attach .gcode files. Rename it to ${name} on the shop PC before opening it in OpenBuilds CONTROL.`);
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    say('Sharing was blocked (' + (err && err.message || 'no reason given') + '). Use Save, then attach the file from Downloads.', true);
+  }
 });
 $('copyBtn').addEventListener('click', async () => {
   if (!st.res) return;
