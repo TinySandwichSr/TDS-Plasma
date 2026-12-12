@@ -15,8 +15,8 @@ Rebuild: `python3 tools/build.py src/ui.html src/engine.js src/importers.js src/
 
 Feeds for 16 ga and 1/8 aluminum are confirmed. The others are starting points, and the G-code header says so.
 
-## Hollowmoor: The Night Shift (game)
+## Hollowmoor Asylum: The Night Shift (game)
 
-A kid-friendly night-watch survival game lives in `night-watch/`, separate from the plasma app (its own manifest and service worker).
+A night-guard survival horror game (with a gentle Little Buddy mode) lives in `night-watch/`, separate from the plasma app (its own manifest and service worker).
 
 Play: https://tinysandwichsr.github.io/TDS-Plasma/night-watch/
