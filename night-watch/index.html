@@ -167,6 +167,69 @@ h1,h2{font-family:Bungee,Impact,sans-serif;font-weight:400;margin:0;line-height:
 #rotate{display:none;position:fixed;top:0;left:0;right:0;z-index:50;background:#ffcc33;color:#2b1700;font-weight:900;text-align:center;padding:10px;font-size:15px}
 @media (orientation:portrait) and (max-width:800px){#rotate{display:block}}
 @container (max-height:460px){#mleft p,#mleft h1 small{display:none}#mleft{gap:1.2cqw}}
+
+/* ===== horror mode ===== */
+body.horror #menu{background:radial-gradient(ellipse at 70% 120%,#3a0a0e 0,#14060a 45%,#000 100%)}
+body.horror #mleft h1{color:#e8e0cc;text-shadow:0 .4cqw 0 #3a0006,0 0 3cqw #ff1a2a55;animation:hflick 6s infinite}
+body.horror #mleft h1 small{color:#ff5a64}
+body.horror #mleft p{color:#bdb3a8}
+body.horror .btn{background:#b3101e;color:#fff;box-shadow:0 .5cqw 0 #4a0008}
+body.horror .btn.ghost{background:#ffffff12;color:#ddd;box-shadow:0 .5cqw 0 #0008}
+body.horror #stars i{background:#ff3344;opacity:.4}
+body.horror #lineup svg{animation:hflick 4s infinite,bob 3.4s ease-in-out infinite}
+body.horror #lineup .tag{color:#c9a9a9}
+body.horror .card{background:radial-gradient(circle at 50% 40%,#2a070b,#000 75%)}
+body.horror .card h2{color:#e8e0cc;text-shadow:0 .4cqw 0 #5a000a}
+body.horror #office{filter:brightness(.62) contrast(1.15) saturate(.7)}
+body.horror #office.out{filter:brightness(.1) saturate(.2)}
+body.horror #view{filter:sepia(.5) hue-rotate(55deg) saturate(.55) contrast(1.35) brightness(.85)}
+body.horror #static{opacity:.16}
+body.horror #phone{background:#0d0a0c;border-color:#4a1218}
+body.horror #phone h2{color:#ff5a64}
+body.horror #camBtn{background:linear-gradient(#3a1418cc,#140608ee);border-color:#ff5a6444}
+body.horror #lightbulb{animation:bulb 7s infinite}
+@keyframes bulb{0%,91%,95%,100%{opacity:1}92%,94%{opacity:.1}96%{opacity:.4}}
+@keyframes hflick{0%,88%,92%,100%{opacity:1}89%{opacity:.25}90%{opacity:.9}91%{opacity:.1}}
+#halluc{position:absolute;inset:0;z-index:12;display:none;align-items:center;justify-content:center;background:#000;pointer-events:none}
+#halluc.on{display:flex}
+#halluc svg{width:70cqw;height:100cqh;filter:contrast(1.6) saturate(.3) brightness(.8)}
+#halluc b{position:absolute;font:400 12cqw Bungee,sans-serif;color:#d40d1d;letter-spacing:.1em;mix-blend-mode:screen}
+body.horror #scare{background:#000}
+body.horror #scare.on{animation:hflash .09s steps(2) 10}
+@keyframes hflash{50%{background:#fff;filter:invert(1)}}
+body.horror #scare::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,#0000 25%,#000d 75%);pointer-events:none}
+body.horror #scare svg{filter:brightness(.6) contrast(1.7) saturate(.35);animation:hlunge .28s cubic-bezier(.1,1.8,.3,1) both,hshake .05s linear .28s infinite}
+@keyframes hlunge{from{transform:scale(.3)}to{transform:scale(1.55) translateY(14%)}}
+@keyframes hshake{0%{translate:-2cqw 1cqw;rotate:-1.5deg}50%{translate:2cqw -1cqw;rotate:1.5deg}100%{translate:-1cqw 2cqw}}
+body.horror #scare b{display:none}
+body.horror #scare::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:repeating-linear-gradient(#0000 0 6cqh,#ff00200f 6cqh 7cqh);animation:glitch .12s steps(3) infinite}
+@keyframes glitch{0%{transform:translateY(0)}50%{transform:translateY(-3cqh)}100%{transform:translateY(2cqh)}}
+body.horror .dm{filter:brightness(.6) contrast(1.4) saturate(.45)}
+body.horror #lineup svg{filter:saturate(.45) brightness(.72) contrast(1.25) drop-shadow(0 0 2cqw #000)}
+body.horror #lineup .pu,body.horror #posterArt .pu{fill:#fff;filter:drop-shadow(0 0 4px #fff)}
+body.horror .card .mini{filter:saturate(.4) contrast(1.3) brightness(.8)}
+body.horror #scare .pu,body.horror #halluc .pu{fill:#ff2030;filter:drop-shadow(0 0 8px #f00)}
+body.horror .dm .pu{fill:#fff;filter:drop-shadow(0 0 8px #fff)}
+#dread{position:absolute;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at center,#0000 40%,#3a000a 100%);opacity:0;transition:opacity 1.5s}
+#dread.on{opacity:.55;animation:pulse 1.2s ease-in-out infinite}
+body.horror .ck{display:none}
+#office.bang{animation:bang .35s linear}
+@keyframes bang{20%{transform:translate(-.8cqw,.3cqw)}40%{transform:translate(.8cqw,-.3cqw)}60%{transform:translate(-.5cqw,.2cqw)}80%{transform:translate(.4cqw,0)}}
+.dm.ghost{display:inline;animation:ghost 2.4s ease-in forwards}
+@keyframes ghost{0%{opacity:0}60%{opacity:.15}70%{opacity:.6}72%{opacity:0}80%{opacity:.9}100%{opacity:1}}
+#toast{position:absolute;z-index:40;left:50%;top:2cqw;transform:translate(-50%,-160%);display:flex;align-items:center;gap:1.2cqw;background:#120d14f2;border:.25cqw solid var(--acc);border-radius:1.4cqw;padding:1cqw 2cqw 1cqw 1.2cqw;transition:transform .4s cubic-bezier(.3,1.4,.5,1);pointer-events:none;box-shadow:0 1cqw 3cqw #000c}
+#toast.on{transform:translate(-50%,0)}
+#toast svg{width:4.4cqw;height:4.4cqw;flex:none}
+#toast small{display:block;color:var(--acc);font-weight:900;font-size:max(10px,1.2cqw)}
+#toast b{font-size:max(13px,1.8cqw)}
+#achGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1cqw;width:100%;max-width:92cqw}
+.ach{display:flex;gap:1cqw;align-items:center;text-align:left;background:#ffffff10;border-radius:1cqw;padding:.9cqw 1cqw;min-height:7cqw}
+.ach svg{width:3.8cqw;height:3.8cqw;flex:none}
+.ach b{display:block;font-size:max(11px,1.45cqw);line-height:1.1}
+.ach span{display:block;font-size:max(10px,1.15cqw);color:#cbbfd6;line-height:1.2;font-weight:700}
+.ach.lock{opacity:.4;filter:grayscale(1)}
+#ach{gap:1.2cqw;padding:2cqw}
+#ach h2{font-size:4cqw}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important;transition:none!important}}
 </style>
 </head>
@@ -185,11 +248,12 @@ h1,h2{font-family:Bungee,Impact,sans-serif;font-weight:400;margin:0;line-height:
       <button class="btn ghost" id="bCont">Continue</button>
     </div>
     <div class="row">
-      <button class="toggle" id="bEasy" aria-pressed="false"><b></b>Little Buddy mode (easier)</button>
+      <button class="toggle" id="bEasy" aria-pressed="false"><b></b>Little Buddy mode (easier, not scary)</button>
       <button class="btn ghost small" id="bHow">How to play</button>
     </div>
     <div class="row">
       <button class="btn ghost small" id="bCustom" hidden>Custom night</button>
+      <button class="btn ghost small" id="bAch">Achievements</button>
       <button class="btn ghost small" id="bFull">Full screen</button>
       <span id="starsWon"></span>
     </div>
@@ -227,13 +291,13 @@ h1,h2{font-family:Bungee,Impact,sans-serif;font-weight:400;margin:0;line-height:
       <rect width="1600" height="900" fill="url(#wallp)"/>
       <rect width="1600" height="80" fill="#10161f"/>
       <rect y="80" width="1600" height="10" fill="#0a0e15"/>
-      <rect x="760" y="80" width="80" height="18" fill="#2b3442"/><path d="M800 98 v40" stroke="#555" stroke-width="4"/><path d="M760 138 h80 l-20 30 h-40z" fill="#3c4656"/><ellipse cx="800" cy="172" rx="22" ry="8" fill="#fff6c8" opacity=".85"/>
+      <rect x="760" y="80" width="80" height="18" fill="#2b3442"/><path d="M800 98 v40" stroke="#555" stroke-width="4"/><path d="M760 138 h80 l-20 30 h-40z" fill="#3c4656"/><ellipse id="lightbulb" cx="800" cy="172" rx="22" ry="8" fill="#fff6c8" opacity=".85"/>
       <rect y="590" width="1600" height="14" fill="#e23b4a"/><rect y="604" width="1600" height="8" fill="#ffcc33"/>
       <rect y="612" width="1600" height="160" fill="#16202f"/>
       <rect y="770" width="1600" height="130" fill="url(#tile)"/>
       <!-- posters -->
       <g transform="rotate(-3 560 330)"><rect x="450" y="170" width="220" height="300" rx="8" fill="#ffcc33"/><rect x="462" y="182" width="196" height="276" rx="4" fill="#2a1240"/><g id="posterArt"></g><text x="560" y="420" text-anchor="middle" font-family="Bungee" font-size="22" fill="#ffcc33">WOBBLEBERRY'S</text><text x="560" y="446" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="18" fill="#fff">FUN PARK</text></g>
-      <g transform="rotate(4 1110 300)"><rect x="1010" y="190" width="200" height="150" fill="#fff" /><path d="M1030 300 q20 -60 40 0 t40 0" stroke="#ff4d5e" stroke-width="6" fill="none"/><circle cx="1170" cy="230" r="22" fill="#ffcc33"/><path d="M1040 320 h140" stroke="#3bceac" stroke-width="10"/><text x="1110" y="215" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="18" fill="#3a6df0">MY DAD!</text><rect x="1100" y="180" width="30" height="16" fill="#ffffffaa" transform="rotate(-8 1115 188)"/></g>
+      <g transform="rotate(4 1110 300)"><rect x="1010" y="190" width="200" height="150" fill="#fff" /><path d="M1030 300 q20 -60 40 0 t40 0" stroke="#ff4d5e" stroke-width="6" fill="none"/><circle cx="1170" cy="230" r="22" fill="#ffcc33"/><path d="M1040 320 h140" stroke="#3bceac" stroke-width="10"/><text x="1110" y="215" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="18" fill="#3a6df0" id="drawTxt">MY DAD!</text><rect x="1100" y="180" width="30" height="16" fill="#ffffffaa" transform="rotate(-8 1115 188)"/></g>
       <g transform="rotate(-5 1090 460)"><rect x="1010" y="390" width="160" height="130" fill="#fff8e1"/><text x="1090" y="425" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="15" fill="#3a2410">EMPLOYEE</text><text x="1090" y="445" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="15" fill="#3a2410">OF THE MONTH</text><circle cx="1090" cy="482" r="24" fill="#cfd6e4"/><text x="1090" y="490" text-anchor="middle" font-family="Bungee" font-size="22" fill="#3a2410">?</text></g>
       <!-- clock on wall -->
       <circle cx="800" cy="300" r="56" fill="#fff8e1" stroke="#2a1240" stroke-width="10"/><path id="hand" d="M800 300 V262" stroke="#2a1240" stroke-width="7" stroke-linecap="round"/><path d="M800 300 h26" stroke="#2a1240" stroke-width="7" stroke-linecap="round"/><circle cx="800" cy="300" r="6" fill="#e23b4a"/>
@@ -272,7 +336,7 @@ h1,h2{font-family:Bungee,Impact,sans-serif;font-weight:400;margin:0;line-height:
       <g id="plush" transform="translate(1090 600) scale(.34)"></g>
       <rect width="1600" height="900" fill="url(#lamp)" pointer-events="none"/>
     </svg>
-    <div class="hint" id="hL"></div><div class="hint" id="hR"></div>
+    <div id="dread"></div><div class="hint" id="hL"></div><div class="hint" id="hR"></div>
     <div class="pnl" id="pL"><button class="ob d" id="bDL">DOOR</button><button class="ob l" id="bLL">LIGHT</button></div>
     <div class="pnl" id="pR"><button class="ob d" id="bDR">DOOR</button><button class="ob l" id="bLR">LIGHT</button></div>
     <div id="keys">A / D doors &middot; Q / E lights &middot; Space cameras</div>
@@ -297,6 +361,9 @@ h1,h2{font-family:Bungee,Impact,sans-serif;font-weight:400;margin:0;line-height:
   <div id="phone"><h2><i>&#9742;</i>Message from Gus</h2><div id="ptxt"></div><div class="row"><button class="btn" id="bPhone">Got it, let's go!</button></div></div>
 </section>
 
+<div id="halluc"></div>
+<div id="toast"></div>
+<section id="ach" class="scr card"><h2>Achievements</h2><p id="achCount" style="font-size:max(13px,1.6cqw)"></p><div id="achGrid"></div><button class="btn" data-go="menu">Back</button></section>
 <!-- PAUSE -->
 <section id="paused" class="scr card">
   <h2>Paused</h2>
@@ -329,7 +396,7 @@ h1,h2{font-family:Bungee,Impact,sans-serif;font-weight:400;margin:0;line-height:
 <!-- WIN -->
 <section id="win" class="scr card">
   <div id="cert">
-    <h2>Night Watch Hero!</h2>
+    <h2 id="certH">Night Watch Hero!</h2>
     <p>This certifies that you survived <b>all five nights</b> at Wobbleberry's Fun Park and kept every mascot out of the office.</p>
     <p style="font-size:max(13px,1.5cqw)">Signed, <b>Gus</b>, Park Manager &middot; Pogo &middot; Rusty &middot; Mabel &middot; Gizmo</p>
     <div id="winArt" style="display:flex;justify-content:center;gap:1cqw;height:13cqw"></div>
@@ -355,10 +422,22 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const R=Math.random;
 
 /* ---------- mascot art (200 x 260 box) ---------- */
-const eye=(x,y,r)=>`<circle class="ew" cx="${x}" cy="${y}" r="${r}" fill="#fff"/><circle class="pu" cx="${x}" cy="${y+1}" r="${r*.48}" fill="#2a160a"/><circle cx="${x-r*.3}" cy="${y-r*.32}" r="${r*.2}" fill="#fff" opacity=".9"/>`;
-const mouth=(x,y,w,open)=>open
+let H=true;
+const eyeCute=(x,y,r)=>`<circle class="ew" cx="${x}" cy="${y}" r="${r}" fill="#fff"/><circle class="pu" cx="${x}" cy="${y+1}" r="${r*.48}" fill="#2a160a"/><circle cx="${x-r*.3}" cy="${y-r*.32}" r="${r*.2}" fill="#fff" opacity=".9"/>`;
+const eye=(x,y,r)=>H?`<circle class="ew" cx="${x}" cy="${y}" r="${r*1.05}" fill="#060404"/><circle class="pu hp" cx="${x+r*.08}" cy="${y+r*.1}" r="${r*.24}" fill="#fff"/>`:eyeCute(x,y,r);
+const teeth=(x0,x1,y,h,dir)=>{let t='',n=Math.max(4,Math.round((x1-x0)/(h*.9))),w=(x1-x0)/n;for(let i=0;i<n;i++){const a=x0+i*w;t+=`<path d="M${a} ${y} L${a+w/2} ${y+h*dir} L${a+w} ${y}Z" fill="#e6dcc0"/>`}return t};
+const mouthH=(x,y,w,open)=>open
+ ?`<ellipse cx="${x}" cy="${y+w*.7}" rx="${w*1.5}" ry="${w*1.35}" fill="#050203"/>${teeth(x-w*1.4,x+w*1.4,y-w*.45,w*.55,1)}${teeth(x-w*1.2,x+w*1.2,y+w*1.95,w*.5,-1)}`
+ :`<path d="M${x-w*1.5} ${y-2} Q${x} ${y+w*1.3} ${x+w*1.5} ${y-2} Q${x} ${y+w*.35} ${x-w*1.5} ${y-2}Z" fill="#0a0304"/>${teeth(x-w*1.2,x+w*1.2,y+w*.12,w*.38,1)}`;
+const mouthCute=(x,y,w,open)=>open
  ?`<ellipse cx="${x}" cy="${y+w*.5}" rx="${w*1.1}" ry="${w*.95}" fill="#2a0710"/><ellipse cx="${x}" cy="${y+w*1.05}" rx="${w*.6}" ry="${w*.35}" fill="#ff6b8a"/><rect x="${x-w*.75}" y="${y-w*.42}" width="${w*.6}" height="${w*.38}" rx="2" fill="#fff"/><rect x="${x+w*.15}" y="${y-w*.42}" width="${w*.6}" height="${w*.38}" rx="2" fill="#fff"/>`
  :`<path d="M${x-w} ${y} Q${x} ${y+w*.9} ${x+w} ${y}" stroke="#2a0710" stroke-width="4" fill="#5a1020" stroke-linecap="round"/>`;
+const mouth=(x,y,w,o)=>H?mouthH(x,y,w,o):mouthCute(x,y,w,o);
+// wear and tear for horror mode: grime, cracks, exposed metal (no gore)
+const WEAR={pogo:[[118,170],[72,70],[130,40]],rusty:[[80,175],[128,80],[60,56]],mabel:[[118,200],[80,80],[150,140]],gizmo:[[130,200],[84,60],[60,150]]};
+const EYES={pogo:[[80,84,11],[120,84,11]],rusty:[[80,89,10],[120,89,10]],mabel:[[82,92,15],[118,92,15]],gizmo:[[78,180,12],[122,180,12]]};
+const tears=k=>EYES[k].map(([x,y,r],i)=>`<path d="M${x-r*.3} ${y+r*.8} q${i?3:-3} ${r*1.4} ${i?-1:1} ${r*2.6} q4 2 5 -2 q-1 -${r*1.2} -2 -${r*2.4}z" fill="#0a0606" opacity=".85"/>`).join('');
+const wear=k=>{if(!H)return'';const [[px,py],[cx,cy],[sx,sy]]=WEAR[k];return `<g opacity=".92">${tears(k)}<ellipse cx="${sx}" cy="${sy}" rx="22" ry="14" fill="#2a1c10" opacity=".45"/><ellipse cx="${px-30}" cy="${py+40}" rx="26" ry="10" fill="#2a1c10" opacity=".4"/><path d="M${px-12} ${py-14} q8 -4 18 2 q6 10 2 22 q-12 6 -22 -2 q-6 -12 2 -22z" fill="#3b4148"/><path d="M${px-6} ${py-6} v18 M${px+2} ${py-8} v20 M${px+9} ${py-4} v14" stroke="#1a1d22" stroke-width="2.5"/><path d="M${px-4} ${py+2} q8 10 2 22" stroke="#b33" stroke-width="2" fill="none"/><path d="M${px+6} ${py} q6 12 -2 24" stroke="#36c" stroke-width="2" fill="none"/><path d="M${cx} ${cy} l10 12 l-6 8 l12 14 l-4 10" stroke="#140c08" stroke-width="2.5" fill="none"/><path d="M${cx+10} ${cy+12} l12 -4" stroke="#140c08" stroke-width="2" fill="none"/></g>`};
 const GB=[[78,62,'#ff5d73'],[100,52,'#ffd23f'],[122,62,'#3bceac'],[88,82,'#5aa9e6'],[112,82,'#ff8c42'],[66,88,'#c77dff'],[134,88,'#ff5d73'],[100,104,'#3bceac'],[80,106,'#ffd23f'],[120,106,'#5aa9e6'],[100,76,'#c77dff'],[64,68,'#3bceac'],[136,68,'#ffd23f'],[90,118,'#ff8c42'],[112,120,'#c77dff']];
 const ART={
 pogo:o=>`<path d="M140 222 Q205 228 192 256" stroke="#e8892b" stroke-width="20" fill="none" stroke-linecap="round"/>
@@ -371,8 +450,8 @@ pogo:o=>`<path d="M140 222 Q205 228 192 256" stroke="#e8892b" stroke-width="20" 
 <ellipse cx="70" cy="251" rx="27" ry="9" fill="#c46a1c"/><ellipse cx="130" cy="251" rx="27" ry="9" fill="#c46a1c"/>
 <ellipse cx="100" cy="92" rx="47" ry="42" fill="#e8892b"/><ellipse cx="100" cy="113" rx="26" ry="19" fill="#ffe2bf"/>
 <ellipse cx="100" cy="102" rx="9" ry="6.5" fill="#4a2410"/>${eye(80,84,11)}${eye(120,84,11)}${mouth(100,117,12,o)}
-<ellipse cx="68" cy="104" rx="8" ry="5" fill="#ff8aa0" opacity=".6"/><ellipse cx="132" cy="104" rx="8" ry="5" fill="#ff8aa0" opacity=".6"/>
-<path d="M100 138 L80 127 L80 149Z M100 138 L120 127 L120 149Z" fill="#ff3d6e"/><circle cx="100" cy="138" r="6" fill="#ff3d6e"/>`,
+<ellipse cx="68" cy="104" rx="8" ry="5" class="ck" fill="#ff8aa0" opacity=".6"/><ellipse cx="132" cy="104" rx="8" ry="5" class="ck" fill="#ff8aa0" opacity=".6"/>
+<path d="M100 138 L80 127 L80 149Z M100 138 L120 127 L120 149Z" fill="#ff3d6e"/><circle cx="100" cy="138" r="6" fill="#ff3d6e"/>${wear("pogo")}`,
 rusty:o=>`<path d="M142 222 Q200 205 186 148" stroke="#6d717a" stroke-width="24" fill="none" stroke-linecap="round"/><path d="M142 222 Q200 205 186 148" stroke="#2f3238" stroke-width="24" fill="none" stroke-dasharray="11 13"/>
 <circle cx="60" cy="56" r="21" fill="#8a8f98"/><circle cx="60" cy="56" r="10" fill="#2f3238"/><circle cx="140" cy="56" r="21" fill="#8a8f98"/><circle cx="140" cy="56" r="10" fill="#2f3238"/>
 <ellipse cx="100" cy="184" rx="50" ry="60" fill="#8a8f98"/><ellipse cx="100" cy="194" rx="30" ry="40" fill="#d9dce1"/>
@@ -383,7 +462,7 @@ rusty:o=>`<path d="M142 222 Q200 205 186 148" stroke="#6d717a" stroke-width="24"
 <ellipse cx="100" cy="96" rx="51" ry="41" fill="#8a8f98"/><ellipse cx="100" cy="114" rx="34" ry="21" fill="#eceef1"/>
 <path d="M50 90 Q100 64 150 90 Q142 108 121 100 Q100 93 79 100 Q58 108 50 90Z" fill="#2f3238"/>
 ${eye(80,89,10)}${eye(120,89,10)}<ellipse cx="100" cy="107" rx="8" ry="5.5" fill="#111"/>${mouth(100,118,11,o)}
-<path d="M56 72 Q100 26 144 72Z" fill="#3a6df0"/><rect x="128" y="65" width="38" height="9" rx="4.5" fill="#2c56c8"/><circle cx="100" cy="44" r="5" fill="#ffcc33"/>`,
+<path d="M56 72 Q100 26 144 72Z" fill="#3a6df0"/><rect x="128" y="65" width="38" height="9" rx="4.5" fill="#2c56c8"/><circle cx="100" cy="44" r="5" fill="#ffcc33"/>${wear("rusty")}`,
 mabel:o=>`<ellipse cx="46" cy="140" rx="46" ry="68" fill="#f3e3a5" transform="rotate(-22 46 140)"/><ellipse cx="154" cy="140" rx="46" ry="68" fill="#f3e3a5" transform="rotate(22 154 140)"/>
 <ellipse cx="54" cy="210" rx="30" ry="38" fill="#e9d38a" transform="rotate(20 54 210)"/><ellipse cx="146" cy="210" rx="30" ry="38" fill="#e9d38a" transform="rotate(-20 146 210)"/>
 <circle cx="36" cy="132" r="17" fill="#b58be0"/><circle cx="36" cy="132" r="7" fill="#5b3a8a"/><circle cx="164" cy="132" r="17" fill="#b58be0"/><circle cx="164" cy="132" r="7" fill="#5b3a8a"/>
@@ -393,8 +472,8 @@ mabel:o=>`<ellipse cx="46" cy="140" rx="46" ry="68" fill="#f3e3a5" transform="ro
 <path d="M86 64 Q74 24 52 18" stroke="#5b3a8a" stroke-width="4" fill="none"/><path d="M114 64 Q126 24 148 18" stroke="#5b3a8a" stroke-width="4" fill="none"/>
 <ellipse cx="52" cy="20" rx="15" ry="8" fill="#e7d6ff" transform="rotate(-20 52 20)"/><ellipse cx="148" cy="20" rx="15" ry="8" fill="#e7d6ff" transform="rotate(20 148 20)"/>
 <circle cx="100" cy="96" r="41" fill="#b9a3e3"/>${eye(82,92,15)}${eye(118,92,15)}${mouth(100,118,9,o)}
-<circle cx="68" cy="110" r="6" fill="#ff8aa0" opacity=".6"/><circle cx="132" cy="110" r="6" fill="#ff8aa0" opacity=".6"/>
-<path d="M88 58 l12 -10 l12 10 l-12 6z" fill="#ff5d73"/>`,
+<circle cx="68" cy="110" r="6" class="ck" fill="#ff8aa0" opacity=".6"/><circle cx="132" cy="110" r="6" class="ck" fill="#ff8aa0" opacity=".6"/>
+<path d="M88 58 l12 -10 l12 10 l-12 6z" fill="#ff5d73"/>${wear("mabel")}`,
 gizmo:o=>`<rect x="94" y="0" width="12" height="26" fill="#c9a227"/><ellipse cx="80" cy="8" rx="16" ry="9" fill="#e8c547"/><ellipse cx="120" cy="8" rx="16" ry="9" fill="#e8c547"/>
 <rect x="68" y="22" width="64" height="12" rx="6" fill="#e23b4a"/>
 <circle cx="100" cy="86" r="54" fill="#bfe8ff" fill-opacity=".35"/>${GB.map(([x,y,c])=>`<circle cx="${x}" cy="${y}" r="10" fill="${c}"/>`).join('')}
@@ -404,7 +483,7 @@ gizmo:o=>`<rect x="94" y="0" width="12" height="26" fill="#c9a227"/><ellipse cx=
 <path d="M50 172 Q22 182 20 208" stroke="#b22232" stroke-width="11" fill="none" stroke-linecap="round"/><path d="M150 172 Q178 182 180 208" stroke="#b22232" stroke-width="11" fill="none" stroke-linecap="round"/>
 <circle cx="20" cy="210" r="8" fill="#fff"/><circle cx="180" cy="210" r="8" fill="#fff"/>
 ${eye(78,180,12)}${eye(122,180,12)}<rect x="90" y="156" width="20" height="5" rx="2" fill="#5a0d15"/>${mouth(100,208,15,o)}
-<circle cx="62" cy="244" r="15" fill="#2b2b33"/><circle cx="62" cy="244" r="5" fill="#ccc"/><circle cx="138" cy="244" r="15" fill="#2b2b33"/><circle cx="138" cy="244" r="5" fill="#ccc"/>`
+<circle cx="62" cy="244" r="15" fill="#2b2b33"/><circle cx="62" cy="244" r="5" fill="#ccc"/><circle cx="138" cy="244" r="15" fill="#2b2b33"/><circle cx="138" cy="244" r="5" fill="#ccc"/>${wear("gizmo")}`
 };
 const NAMES={pogo:'Pogo the Kangaroo',rusty:'Rusty the Raccoon',mabel:'Mabel the Moth',gizmo:'Gizmo the Gumball Bot'};
 const svg=(k,o)=>`<svg viewBox="0 0 200 260">${ART[k](o)}</svg>`;
@@ -428,17 +507,51 @@ const PHONE=[
 "Wow, you're a natural! About Gizmo: if his curtain opens all the way, he's about to ZOOM down the West Hall. When you hear the alarm, shut the LEFT door fast! He'll just bonk into it. Bonk!",
 "Things are getting busy. Keep an eye on that power meter. If it runs out, the lights go off and... well, somebody might sing you a little song. Just hang in there until 6!",
 "Last night of the week, champ! Everybody's extra bouncy tonight. Use the cameras to freeze them, save your power, and listen for footsteps. I'll have a surprise for you at 6 AM!"];
+const PHONE_H=[
+"Hello? Hey, uh, welcome to Wobbleberry's. I'm Gus, I used to work your shift. Listen carefully. The mascots... they wander at night. Nobody knows why. If one of them gets into your office, well, just don't let that happen. Watch the cameras. They don't move while you watch them. If you hear footsteps, check the door lights. If something is standing there, shut the door. And watch your power. When it runs out, you're on your own in the dark. Good luck. I mean it.",
+"Hey, it's Gus again. You made it. Good. Mabel is awake now. She goes for the lights, either door. I've seen her wings flutter against the glass... Oh, and check on Gizmo in the Prize Corner. If you forget about him for too long, he winds himself up. You'll hear him coming. You won't have long.",
+"Night three. I, uh, I came back for my things today and the Show Stage was empty. In the middle of the day. Somebody had moved them, or... they moved themselves. If Gizmo's curtain is wide open, he's coming. Shut the LEFT door. Don't wait. Don't look. Just shut it.",
+"Hey. Hey, are you there? Listen, I'm calling from the back office, the lights went out and I can hear something in the vents, something walking. If I don't... if this is my last call... keep the doors closed when they come. Don't let them... [static] ...wait. Did you hear that? ...Pogo? Is that y-- [the line goes dead]",
+"[static] ...hel...lo... hello... we know... you're... still... there... [a slow music box plays] ...come... play... with us... Gus... is... playing... with us... now... [click]"];
+const OVER_H={pogo:"Pogo found you. Now you'll play with him forever.",rusty:"The skates stopped outside your door. Then they didn't.",mabel:"Mabel was drawn to your light.",gizmo:"You forgot about Gizmo. Gizmo did not forget about you.",dark:"The power died. Pogo was waiting in the dark."};
 const OVER={pogo:"Pogo bounced in for a big surprise hug!",rusty:"Rusty skated right in and gave you a high five!",mabel:"Mabel fluttered in to say hi... very close to your face!",gizmo:"Gizmo zoomed in and shared ALL his gumballs!",dark:"The lights went out and Pogo found you in the dark!"};
 const TIPS={pogo:"Tip: Pogo comes down the West Hall to the LEFT door. Watch the West Corner camera.",rusty:"Tip: Rusty takes the East Hall to the RIGHT door. Flash the right light when you hear skates.",mabel:"Tip: Mabel can come to either door. Check both lights!",gizmo:"Tip: Look at Prize Corner often. If the alarm beeps, shut the LEFT door!",dark:"Tip: Doors and lights eat power. Only close a door when someone is really there."};
 
+/* ---------- achievements ---------- */
+const ACH=[
+ ['n1','Clocked In','Survive night 1'],['n3','Halfway There','Survive night 3'],['n5','Night Watch Hero','Survive all 5 nights'],['brave','Fearless','Beat night 5 with Little Buddy mode off'],
+ ['nodoor','Brave Heart','Survive a night without closing a door'],['saver','Power Saver','Finish a night with 50% power or more'],['close','Close Call','Finish a night with less than 5% power'],['survivor','Survivor','Survive 10 nights in total'],
+ ['bonk','BONK!','Block Gizmo with the left door'],['slam','Door Slammer','Block mascots at the door 15 times'],['freeze','Eyes On You','Freeze mascots on camera 30 times'],['seen','Did You See That?','See 5 things that were not really there'],
+ ['caught','Met Everyone','Get caught by all four mascots'],['dark','Lights Out','Get caught when the power runs out'],['rules','Rule Maker','Beat a custom night'],['night','Nightmare','Beat a custom night with every mascot on 20']];
+const trophy=c=>`<svg viewBox="0 0 40 40"><path d="M10 6h20v8a10 10 0 0 1-20 0z" fill="${c}"/><path d="M10 9H5a5 5 0 0 0 6 8M30 9h5a5 5 0 0 1-6 8" stroke="${c}" stroke-width="3" fill="none"/><rect x="17" y="23" width="6" height="6" fill="${c}"/><rect x="12" y="29" width="16" height="5" rx="2" fill="${c}"/><path d="M16 10l2 3 3-5" stroke="#0006" stroke-width="2" fill="none"/></svg>`;
+function unlock(id){
+  if(save.ach[id])return;save.ach[id]=Date.now();store();
+  unlock.q.push(id);if(unlock.q.length===1)toastNext();
+}
+unlock.q=[];
+function toastNext(){
+  const id=unlock.q[0];if(!id)return;const a=ACH.find(x=>x[0]===id),t=$('#toast');
+  t.innerHTML=`${trophy('#ffcc33')}<div><small>Achievement unlocked</small><b>${a[1]}</b></div>`;t.classList.add('on');
+  [1047,1319,1568].forEach((f,i)=>tone(f,.35,'triangle',.12,0,0,i*.09));
+  setTimeout(()=>{t.classList.remove('on');setTimeout(()=>{unlock.q.shift();toastNext()},450)},3000);
+}
+const stat=(k,n=1)=>{save.stats[k]=(save.stats[k]||0)+n;store();return save.stats[k]};
+function achScreen(){
+  const n=ACH.filter(a=>save.ach[a[0]]).length;
+  $('#achCount').textContent=`${n} of ${ACH.length} unlocked`;
+  $('#achGrid').innerHTML=ACH.map(([id,t,d])=>`<div class="ach${save.ach[id]?'':' lock'}">${trophy(save.ach[id]?'#ffcc33':'#888')}<div><b>${t}</b><span>${d}</span></div></div>`).join('');
+  show('ach');
+}
 /* ---------- save ---------- */
 const SK='wobbleberry-save-v1';
-let save={night:1,beat:false,easy:false,best:0};
+let save={night:1,beat:false,easy:false,best:0,ach:{},stats:{caught:{}}};
 try{Object.assign(save,JSON.parse(localStorage.getItem(SK))||{})}catch(e){}
+save.ach=save.ach||{};save.stats=save.stats||{};save.stats.caught=save.stats.caught||{};
 const store=()=>{try{localStorage.setItem(SK,JSON.stringify(save))}catch(e){}};
 
 /* ---------- audio ---------- */
-let AC=null,master=null,fanG=null;
+let AC=null,master=null,fanG=null,droneG=null;
+const amb=on=>{if(fanG)fanG.gain.value=on?.05:0;if(droneG)droneG.gain.value=on&&H?.07:0};
 function audio(){
   if(AC){AC.resume&&AC.resume();return}
   try{
@@ -449,6 +562,9 @@ function audio(){
     const n=AC.createBufferSource();n.buffer=b;n.loop=true;
     const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=500;
     fanG=AC.createGain();fanG.gain.value=0;n.connect(f);f.connect(fanG);fanG.connect(master);n.start();
+    droneG=AC.createGain();droneG.gain.value=0;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=260;lp.connect(droneG);droneG.connect(master);
+    [[55,'sawtooth'],[58.3,'sawtooth'],[82.4,'sine'],[41,'triangle']].forEach(([f,t])=>{const o=AC.createOscillator();o.type=t;o.frequency.value=f;const g=AC.createGain();g.gain.value=t==='sawtooth'?.25:.5;o.connect(g);g.connect(lp);o.start()});
+    const lfo=AC.createOscillator(),lg=AC.createGain();lfo.frequency.value=.07;lg.gain.value=120;lfo.connect(lg);lg.connect(lp.frequency);lfo.start();
   }catch(e){AC=null}
 }
 function out(g,pan){if(AC.createStereoPanner&&pan){const p=AC.createStereoPanner();p.pan.value=pan;g.connect(p);p.connect(master)}else g.connect(master)}
@@ -477,7 +593,17 @@ const SND={
   knock:p=>{for(let i=0;i<3;i++){tone(120,.12,'square',.25,p,70,i*.18);noise(.08,.3,p,300,i*.18)}},
   bonk:()=>{tone(300,.25,'square',.3,-.7,80);noise(.2,.4,-.7,400);tone(900,.3,'sine',.15,-.7,1400,.15)},
   siren:()=>{for(let i=0;i<8;i++)tone(i%2?660:880,.16,'square',.1,-.4,0,i*.18)},
-  scare:()=>{tone(520,1.1,'sawtooth',.35,0,110);tone(310,1.1,'square',.2,0,80);noise(1,.35,0,900)},
+  scare:()=>{if(!H){tone(520,1.1,'sawtooth',.35,0,110);tone(310,1.1,'square',.2,0,80);noise(1,.35,0,900);return}
+    noise(1.6,.55,0,1800);noise(1.6,.4,0,500);
+    [880,932,1245,622].forEach((f,i)=>{if(!AC)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain(),v=AC.createOscillator(),vg=AC.createGain();o.type='sawtooth';o.frequency.value=f;v.frequency.value=31+i*7;vg.gain.value=f*.18;v.connect(vg);vg.connect(o.frequency);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.16,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+1.6);o.frequency.exponentialRampToValueAtTime(f*.45,t+1.6);o.connect(g);out(g,0);o.start(t);v.start(t);o.stop(t+1.7);v.stop(t+1.7)});
+    tone(60,1.4,'square',.35,0,30)},
+  breath:p=>{if(!AC)return;for(let i=0;i<2;i++){const t=AC.currentTime+i*1.3,b=AC.createBuffer(1,AC.sampleRate*1.1|0,AC.sampleRate),c=b.getChannelData(0);for(let j=0;j<c.length;j++)c[j]=R()*2-1;const s=AC.createBufferSource();s.buffer=b;const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=700;f.Q.value=1.5;const g=AC.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.35,t+.5);g.gain.exponentialRampToValueAtTime(.0001,t+1.1);s.connect(f);f.connect(g);out(g,p);s.start(t)}},
+  heart:()=>{tone(55,.12,'sine',.55,0,40);tone(50,.12,'sine',.4,0,38,.22)},
+  clank:p=>{tone(180,.6,'square',.07,p,170);tone(1240,.8,'sine',.06,p,1180);noise(.12,.25,p,2400)},
+  whisper:p=>{if(!AC)return;for(let i=0;i<5;i++)noise(.25+R()*.3,.09,p,2500+R()*2500,i*.32)},
+  farTune:()=>[784,740,659,587,659,0,523].forEach((f,i)=>f&&tone(f,.6,'triangle',.05,R()*2-1,0,i*.45)),
+  creak:p=>tone(90+R()*40,1.2,'sawtooth',.05,p,60+R()*20),
+  hall:()=>{noise(.15,.6,0,1500);tone(140,.5,'sawtooth',.3,0,70)},
   powerOff:()=>{tone(420,1.6,'sawtooth',.25,0,30);noise(.4,.3,0,200)},
   chime:()=>[784,988,1175,1568].forEach((f,i)=>tone(f,1.2,'sine',.25,0,0,i*.28)),
   cheer:()=>[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,.25,'triangle',.18,0,0,1.8+i*.13)),
@@ -489,32 +615,35 @@ let S=null, HOUR=45;
 const easy=()=>save.easy;
 function eff(lv){if(!lv)return 0;const h=Math.floor(S.t/HOUR);return Math.min(20,(lv+(h>=2)+(h>=4))*(easy()?.6:1))}
 
+function setMode(){H=!save.easy;document.body.classList.toggle('horror',H);$('#drawTxt').textContent=H?'THEY MOVE':'MY DAD!';$('#posterArt').innerHTML=place('pogo',560,395,.78);$('#plush').innerHTML=ART.rusty(false);$('#mleft h1 small').textContent=H?'they still want to play':'a night-watch survival game'}
 function startNight(n,custom){
-  audio();
+  audio();setMode();
   HOUR=easy()?40:45;
   const lv=custom||LEVELS[n-1];
   S={n,custom:!!custom,lv,t:0,power:100,dL:false,dR:false,lL:false,lR:false,cam:false,sel:'1A',live:false,done:false,paused:false,out:false,outT:0,tuned:false,warned:false,
     m:{pogo:{pos:'1A',lv:lv[0],tm:R()*2},rusty:{pos:'1A',lv:lv[1],tm:R()*2},mabel:{pos:'1A',lv:lv[2],tm:R()*2}},
     g:{lv:lv[3],meter:0,run:0,pos:'1C',stage:-1}};
-  $('#office').classList.remove('out');$('#game').classList.remove('out');$('#eyes').classList.remove('on');
+  $('#office').classList.remove('out');$('#game').classList.remove('out');$('#dmL').classList.remove('ghost');$('#ltL').style.opacity='';$('#eyes').classList.remove('on');
   $('#cam').classList.remove('on');
   $('#monN').textContent=custom?'C':n;
   $('#nt').textContent=custom?'Custom night':'Night '+n;
   show('game');renderOffice();hud();
-  $('#ptxt').textContent=custom?"Custom night! You picked the rules, so you know what's coming. Good luck, and save that power!":PHONE[n-1];
+  $('#ptxt').textContent=custom?(H?"Custom night. You chose this. Nobody is coming to help.":"Custom night! You picked the rules, so you know what's coming. Good luck, and save that power!"):(H?PHONE_H:PHONE)[n-1];
+  $('#bPhone').textContent=H?'Hang up':"Got it, let's go!";$('#phone h2').lastChild.textContent=H?(n===5&&!custom?'Unknown caller':'Message from Gus'):'Message from Gus';
   $('#phone').classList.add('on');
-  if(fanG)fanG.gain.value=.05;
+  amb(true);
 }
 function begin(){ $('#phone').classList.remove('on'); S.live=true; tone(1000,.08,'square',.06) }
 
 /* ---------- screens ---------- */
 function show(id){$$('.scr').forEach(e=>e.classList.toggle('on',e.id===id));if(id==='menu')menu()}
 function menu(){
-  if(fanG)fanG.gain.value=0;
+  amb(false);
   $('#bCont').textContent=save.night>1?`Continue night ${save.night}`:'Continue';
   $('#bCont').hidden=save.night<=1;
   $('#bCustom').hidden=!save.beat;
   $('#bEasy').setAttribute('aria-pressed',save.easy);
+  $('#bAch').textContent=`Achievements ${ACH.filter(a=>save.ach[a[0]]).length}/${ACH.length}`;
   $('#starsWon').textContent=save.beat?'★ Night Watch Hero':(save.best?`Best: night ${save.best} done`:'');
 }
 
@@ -539,10 +668,10 @@ function renderOffice(){
 function toggle(what){
   if(!S||!S.live||S.done||S.out)return;
   audio();
-  if(what==='dL'||what==='dR'){S[what]=!S[what];SND.door(what==='dL'?-.8:.8)}
+  if(what==='dL'||what==='dR'){S[what]=!S[what];if(S[what])S.usedDoor=true;SND.door(what==='dL'?-.8:.8)}
   else{
     const other=what==='lL'?'lR':'lL';S[what]=!S[what];S[other]=false;SND.click();
-    if(S[what]){const side=what==='lL'?'LD':'RD';if(atDoor(side).length)SND.sting(what==='lL'?-.7:.7)}
+    if(S[what]){const side=what==='lL'?'LD':'RD',pn=what==='lL'?-.7:.7;if(atDoor(side).length){SND.sting(pn);if(H)SND.breath(pn)}}
   }
   renderOffice();
 }
@@ -558,7 +687,7 @@ function toggleCam(){
   if(!S||!S.live||S.done||S.out)return;
   audio();S.cam=!S.cam;
   if(S.cam){S.lL=S.lR=false;renderOffice();SND.camUp();renderCam();glitch()}
-  else tone(500,.05,'square',.05);
+  else{tone(500,.05,'square',.05);if(H&&S.n>=2&&R()<.07){setTimeout(()=>{if(!S.done&&!S.cam){const k=KEYS[R()*4|0],h=$('#halluc');h.innerHTML=`<svg viewBox="0 0 200 260">${ART[k](true)}</svg>`;h.classList.add('on');SND.hall();if(stat('seen')>=5)unlock('seen');setTimeout(()=>h.classList.remove('on'),120)}},250)}}
   $('#cam').classList.toggle('on',S.cam);
   $('#camBtn').innerHTML=S.cam?'&#9660; BACK TO OFFICE':'&#9650; CAMERAS';
 }
@@ -578,6 +707,7 @@ function scene(id){
 <polygon points="0,170 400,170 400,225 0,225" fill="#3a1d2b"/><rect x="40" y="148" width="320" height="26" fill="#7a4520"/><rect x="40" y="148" width="320" height="5" fill="#a8652f"/>
 <path d="M0 0 H72 Q60 85 78 172 H0Z" fill="#b3203a"/><path d="M400 0 H328 Q340 85 322 172 H400Z" fill="#b3203a"/><path d="M0 0 H400 V20 Q300 34 200 20 Q100 34 0 20Z" fill="#8f1a2f"/>
 <rect x="115" y="26" width="170" height="24" rx="12" fill="#ffcc33"/><text x="200" y="43" text-anchor="middle" font-family="Bungee" font-size="13" fill="#5a1d00">WOBBLEBERRY'S</text>`;
+    if(H&&!KEYS.slice(0,3).some(k=>S.m[k].pos==='1A'&&S.m[k].lv>0))bg+=`<text x="200" y="110" text-anchor="middle" font-family="Bungee" font-size="24" fill="#a0101c" opacity=".75" transform="rotate(-4 200 110)">COME PLAY</text>`;
     fg=`<path d="M50 150 l10 -6 l10 6" stroke="#ffcc33" stroke-width="3" fill="none" opacity=".5"/>`;break;
    case '1B':bg=`<rect width="400" height="225" fill="#2a1f2a"/><rect x="40" y="30" width="320" height="60" fill="#3bceac" opacity=".35"/><text x="200" y="68" text-anchor="middle" font-family="Bungee" font-size="20" fill="#ffcc33">SNACKS</text><polygon points="0,150 400,150 400,225 0,225" fill="#3d2b3c"/>`;
     fg=[[70,'#ff5d73'],[200,'#5aa9e6'],[330,'#ffd23f']].map(([x,c])=>`<ellipse cx="${x}" cy="200" rx="46" ry="11" fill="#e8e1d0"/><rect x="${x-4}" y="200" width="8" height="25" fill="#888"/><polygon points="${x-8},196 ${x},176 ${x+8},196" fill="${c}"/><circle cx="${x}" cy="175" r="3" fill="#fff"/>`).join('');break;
@@ -634,10 +764,10 @@ function cue(k,pos){
 }
 function tryMove(k){
   const m=S.m[k];if(R()*20>=eff(m.lv))return;
-  if(S.cam&&S.sel===m.pos)return; // frozen while watched
+  if(S.cam&&S.sel===m.pos){if(stat('frozen')>=30)unlock('freeze');return} // frozen while watched
   if(m.pos==='LD'||m.pos==='RD'){
     const shut=m.pos==='LD'?S.dL:S.dR;
-    if(shut){SND.knock(m.pos==='LD'?-.8:.8);m.pos=RETREAT[k];alertMsg(`${NAMES[k].split(' ')[0]} knocked and walked away. Phew!`,true)}
+    if(shut){SND.knock(m.pos==='LD'?-.8:.8);if(stat('blocked')>=15)unlock('slam');if(H){$('#office').classList.remove('bang');void $('#office').offsetWidth;$('#office').classList.add('bang');tone(70,.4,'square',.3,m.pos==='LD'?-.8:.8,40,.55);noise(.3,.5,m.pos==='LD'?-.8:.8,250,.55)}m.pos=RETREAT[k];alertMsg(`${NAMES[k].split(' ')[0]} knocked and walked away. Phew!`,true)}
     else return attack(k);
   }else{
     const old=m.pos;m.pos=nextPos(k,old);cue(k,m.pos);
@@ -652,7 +782,7 @@ function gizmo(dt){
     if(before>=1.2&&g.run<1.2){SND.step(-.8);renderOffice()}
     if(g.run<=0){
       g.run=0;
-      if(S.dL){SND.bonk();S.power=Math.max(0,S.power-4);g.meter=0;g.pos='1C';g.stage=-1;alertMsg('BONK! Gizmo bumped the door and rolled home.',true);renderOffice();renderCam()}
+      if(S.dL){SND.bonk();unlock('bonk');S.power=Math.max(0,S.power-4);g.meter=0;g.pos='1C';g.stage=-1;alertMsg('BONK! Gizmo bumped the door and rolled home.',true);renderOffice();renderCam()}
       else attack('gizmo');
     }
     return;
@@ -664,37 +794,46 @@ function gizmo(dt){
   if(g.meter>=100){g.run=easy()?5.5:3.8;g.pos='2A';SND.siren();alertMsg('Gizmo is zooming down the West Hall! Shut the LEFT door!');renderCam()}
 }
 function attack(k){
-  if(S.done)return;S.done=true;S.live=false;S.cam=false;
+  if(S.done)return;S.done=true;S.live=false;S.cam=false;$('#dread').classList.remove('on');$('#halluc').classList.remove('on');
   $('#cam').classList.remove('on');$('#phone').classList.remove('on');
   const who=k==='dark'?'pogo':k;
+  if(k==='dark')unlock('dark');save.stats.caught[who]=1;store();if(KEYS.every(x=>save.stats.caught[x]))unlock('caught');
   $('#scareArt').innerHTML=ART[who](true);
-  show('scare');SND.scare();if(fanG)fanG.gain.value=0;
+  show('scare');SND.scare();amb(false);
   setTimeout(()=>{
     $('#overArt').innerHTML=ART[who](false);
-    $('#overTxt').textContent=OVER[k];$('#overTip').textContent=TIPS[k];
+    $('#overTxt').textContent=(H?OVER_H:OVER)[k];$('#over h2').textContent=H?'Game over':'Gotcha!';$('#overTip').textContent=TIPS[k];
     show('over');
   },1700);
 }
 function powerOut(){
+  $('#dread').classList.remove('on');
   S.out=true;S.power=0;S.cam=false;S.dL=S.dR=S.lL=S.lR=false;
   $('#cam').classList.remove('on');$('#camBtn').innerHTML='&#9650; CAMERAS';
   $('#office').classList.add('out');$('#game').classList.add('out');
-  SND.powerOff();if(fanG)fanG.gain.value=0;
+  SND.powerOff();amb(false);
   S.outT=8+R()*8;renderOffice();alertMsg('Uh oh... the power ran out!');
 }
 function win(){
-  S.done=true;S.live=false;S.cam=false;$('#cam').classList.remove('on');if(fanG)fanG.gain.value=0;
+  $('#dread').classList.remove('on');
+  S.done=true;S.live=false;S.cam=false;$('#cam').classList.remove('on');amb(false);
   SND.chime();SND.cheer();
   const n=S.n,custom=S.custom;
+  setTimeout(()=>{
+    if(!custom){if(n>=1)unlock('n1');if(n>=3)unlock('n3');if(n>=5){unlock('n5');if(!save.easy)unlock('brave')}}
+    else{unlock('rules');if(S.lv.every(v=>v>=20))unlock('night')}
+    if(!S.usedDoor)unlock('nodoor');if(S.power>=50)unlock('saver');if(S.power<5)unlock('close');
+    if(stat('nights')>=10)unlock('survivor');
+  },2400);
   if(!custom){save.best=Math.max(save.best,n);if(n>=5){save.beat=true;save.night=5}else save.night=n+1;store()}
-  $('#sixTxt').textContent=custom?'Custom night beaten!':`Night ${n} survived!`;
+  $('#sixTxt').textContent=custom?'Custom night beaten!':H?`Night ${n} survived. For now.`:`Night ${n} survived!`;
   const roll=$('#six .roll');roll.style.animation='none';void roll.offsetWidth;roll.style.animation='';
-  show('six');confetti($('#confetti'));
+  show('six');if(!H)confetti($('#confetti'));else $('#confetti').innerHTML='';
   setTimeout(()=>{
     if(!custom&&n>=5){show('win');$('#winArt').innerHTML=KEYS.map(k=>svg(k)).join('');confetti($('#confetti2'))}
     else{
       $('#doneH').textContent=custom?'Custom night complete!':`Night ${n} complete!`;
-      $('#doneTxt').textContent=custom?'Wow. Try cranking the numbers even higher!':['Great job! Tomorrow, Mabel the Moth wakes up.','Awesome! The mascots are getting faster. Watch Prize Corner!','You are getting really good at this. Two more nights!','One more night to become a Night Watch Hero!'][n-1];
+      $('#doneTxt').textContent=custom?'Wow. Try cranking the numbers even higher!':H?['Gus left you a message for tomorrow. He sounded nervous.','Something moved the mascots during the day. That should not be possible.','Nobody has heard from Gus since he went to the back office.','One more night. They know your name now.'][n-1]:['Great job! Tomorrow, Mabel the Moth wakes up.','Awesome! The mascots are getting faster. Watch Prize Corner!','You are getting really good at this. Two more nights!','One more night to become a Night Watch Hero!'][n-1];
       $('#bNext').textContent=custom?'Play again':`Start night ${n+1}`;
       $('#bNext').onclick=()=>custom?startNight(0,S.lv):startNight(n+1);
       show('done');
@@ -703,6 +842,29 @@ function win(){
 }
 function confetti(box){const c=['#ffcc33','#ff4d5e','#3bceac','#5aa9e6','#c77dff'];box.innerHTML=[...Array(70)].map((_,i)=>`<i style="left:${R()*100}%;background:${c[i%5]};animation-duration:${2+R()*2.5}s;animation-delay:${R()*1.2}s"></i>`).join('')}
 
+/* ---------- horror ambience & hallucinations ---------- */
+function spooky(dt){
+  const near=KEYS.slice(0,3).some(k=>/D|B$/.test(S.m[k].pos)&&S.m[k].pos!=='1B'&&S.m[k].lv>0)||S.g.run>0;
+  const door=KEYS.slice(0,3).some(k=>/D$/.test(S.m[k].pos))||S.g.run>0;
+  $('#dread').classList.toggle('on',door&&!S.cam);
+  S.hb=(S.hb||0)-dt;if(near&&S.hb<=0){SND.heart();S.hb=door?.75:1.3}
+  S.amb=(S.amb??8)-dt;
+  if(S.amb<=0){S.amb=9+R()*14;const p=R()*2-1;[SND.clank,SND.whisper,SND.creak,SND.creak,()=>SND.farTune(),SND.whisper][R()*6|0](p)}
+  S.hal=(S.hal??(25+R()*30))-dt;
+  if(S.hal<=0){S.hal=30+R()*45-S.n*4;hallucinate()}
+}
+function hallucinate(){
+  if(stat('seen')>=5)unlock('seen');
+  const k=KEYS[R()*4|0],h=$('#halluc'),words=['STAY','PLAY','WE SEE YOU','DON\'T LEAVE','HELLO'];
+  if(S.cam&&R()<.6){ // a face on the camera feed
+    $('#view').innerHTML=`<rect width="400" height="225" fill="#000"/>${place(k,200,330,1.25,true)}<text x="200" y="120" text-anchor="middle" font-family="Bungee" font-size="34" fill="#d40d1d" opacity=".85">${words[R()*5|0]}</text>`;
+    SND.camSw();noise(.3,.3,0,600);setTimeout(()=>renderCam(),380);return}
+  if(R()<.5){ // monitor message
+    const m=$('#monN'),old=m.textContent;m.textContent=words[R()*5|0];m.setAttribute('fill','#d40d1d');SND.whisper(0);
+    setTimeout(()=>{m.textContent=old;m.setAttribute('fill','#ffcc33')},1800);return}
+  h.innerHTML=`<svg viewBox="0 0 200 260">${ART[k](true)}</svg><b>${words[R()*5|0]}</b>`;h.classList.add('on');SND.hall();
+  setTimeout(()=>h.classList.remove('on'),140);
+}
 /* ---------- loop ---------- */
 function tick(dt){
   S.t+=dt;
@@ -715,9 +877,10 @@ function tick(dt){
     if(S.power<=0)return powerOut();
     for(const k of KEYS.slice(0,3)){const m=S.m[k];if(!m.lv)continue;m.tm+=dt;if(m.tm>=IV[k]){m.tm=0;tryMove(k);if(S.done)return}}
     gizmo(dt);
+    if(H)spooky(dt);
   }else{
     S.outT-=dt;
-    if(S.outT<6&&!S.tuned){S.tuned=true;SND.tune();$('#eyes').classList.add('on')}
+    if(S.outT<6&&!S.tuned){S.tuned=true;SND.tune();$('#eyes').classList.add('on');if(H){const d=$('#dmL');d.innerHTML=place('pogo',210,790,1.85);d.classList.add('ghost');$('#ltL').classList.add('on');$('#ltL').style.opacity=.25}}
     if(S.outT<=0)return attack('dark');
   }
   if(S.cam&&R()<dt*1.5)renderCam();
@@ -747,9 +910,7 @@ function lineup(){
   // bob uses transform; wrap translate in left via margin
   $$('#lineup svg').forEach(s=>{s.style.transform='';s.style.marginLeft=`-${(s.getBoundingClientRect().width||120)/2}px`});
   $('#stars').innerHTML=[...Array(60)].map(()=>`<i style="left:${R()*100}%;top:${R()*70}%;animation-delay:${R()*3}s"></i>`).join('');
-  $('#posterArt').innerHTML=place('pogo',560,395,.78);
-  $('#plush').innerHTML=ART.rusty(false);
-}
+  }
 function sliders(){
   const v=save.custom||[10,10,10,10];
   $('#sliders').innerHTML=KEYS.map((k,i)=>`<label class="sl"><span style="display:flex;align-items:center;gap:1cqw"><svg class="face" viewBox="0 0 200 260">${ART[k](false)}</svg>${NAMES[k]}</span><input type="range" min="0" max="20" value="${v[i]}" id="s${i}"><output id="o${i}">${v[i]}</output></label>`).join('');
@@ -759,8 +920,9 @@ function sliders(){
 /* ---------- input ---------- */
 $('#bNew').onclick=()=>{save.night=1;store();startNight(1)};
 $('#bCont').onclick=()=>startNight(save.night);
-$('#bEasy').onclick=()=>{save.easy=!save.easy;store();menu()};
+$('#bEasy').onclick=()=>{save.easy=!save.easy;store();setMode();lineup();menu()};
 $('#bHow').onclick=()=>show('how');
+$('#bAch').onclick=achScreen;
 $('#bCustom').onclick=()=>{sliders();show('cnight')};
 $('#bToCustom').onclick=()=>{sliders();show('cnight')};
 $('#bCGo').onclick=()=>{const lv=KEYS.map((k,i)=>+$('#s'+i).value);save.custom=lv;store();startNight(0,lv)};
@@ -771,7 +933,7 @@ $('#bDL').onclick=()=>toggle('dL');$('#bDR').onclick=()=>toggle('dR');
 $('#bLL').onclick=()=>toggle('lL');$('#bLR').onclick=()=>toggle('lR');
 $('#camBtn').onclick=toggleCam;
 $('#pause').onclick=()=>{if(S&&!S.done){S.paused=true;show('paused');if(fanG)fanG.gain.value=0}};
-$('#bResume').onclick=()=>{S.paused=false;show('game');if(fanG&&!S.out)fanG.gain.value=.05};
+$('#bResume').onclick=()=>{S.paused=false;show('game');if(!S.out)amb(true)};
 $('#bQuit').onclick=()=>{S.done=true;show('menu')};
 $('#bRetry').onclick=()=>S.custom?startNight(0,S.lv):startNight(S.n);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&S&&S.live&&!S.done&&!S.paused)$('#pause').click()});
@@ -785,7 +947,7 @@ document.addEventListener('keydown',e=>{
   else if(/^[1-9]$/.test(k)&&S.cam)pick(ORDER[+k-1]);
 });
 
-buildMap();lineup();menu();
+setMode();buildMap();lineup();menu();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 window.__wb={get S(){return S},startNight,attack,win,tick:d=>tick(d)};
 }
