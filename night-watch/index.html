@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Wobbleberry's After Dark</title>
+<title>Hollowmoor: The Night Shift</title>
 <meta name="claude:search" content="A PG-13 night-shift survival horror game (with a gentle mode for little kids) set in a closed fun park. You are the night watcher: check security cameras, flash door lights, close doors and save power until 6 AM while four wandering robot mascots try to sneak in for a surprise hug. Five nights of rising difficulty, an easy mode and a custom night, in the style of point-and-click office survival horror games.">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#2a1240">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Wobbleberry's">
+<meta name="apple-mobile-web-app-title" content="Hollowmoor">
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
@@ -37,7 +37,7 @@ h1,h2{font-family:Bungee,Impact,sans-serif;font-weight:400;margin:0;line-height:
 #stars i{position:absolute;width:.25cqw;height:.25cqw;background:#fff;border-radius:50%;animation:tw 3s infinite alternate}
 @keyframes tw{to{opacity:.15}}
 #mleft{position:relative;flex:1 1 46%;display:flex;flex-direction:column;gap:1.6cqw;z-index:1}
-#mleft h1{font-size:5.4cqw;color:var(--acc);text-shadow:0 .5cqw 0 #8a2a00,0 0 3cqw #ff9a3c66}
+#mleft h1{font-size:7.4cqw;color:var(--acc);text-shadow:0 .5cqw 0 #8a2a00,0 0 3cqw #ff9a3c66}
 #mleft h1 small{display:block;font-size:2.2cqw;color:#ffd9f0;text-shadow:none;letter-spacing:.05em}
 #mleft p{margin:0;font-size:max(13px,1.65cqw);color:#e9dcff;max-width:44ch}
 .row{display:flex;gap:1.2cqw;flex-wrap:wrap;align-items:center}
@@ -242,7 +242,7 @@ body.horror .ck{display:none}
 <section id="menu" class="scr on">
   <div id="stars"></div>
   <div id="mleft">
-    <h1>Wobbleberry's<br>After Dark<small>a night-watch survival game</small></h1>
+    <h1>Hollowmoor<small>a night-watch survival game</small></h1>
     <p>The fun park is closed, but the robot mascots still want to play. Watch the cameras, flash the lights and shut the doors until <b>6&nbsp;AM</b>. Don't run out of power!</p>
     <div class="row">
       <button class="btn" id="bNew">New game</button>
@@ -265,7 +265,7 @@ body.horror .ck{display:none}
 <!-- HOW TO -->
 <section id="how" class="scr card">
   <h2>How to play</h2>
-  <p>You are the night watcher at Wobbleberry's Fun Park. Survive from 12&nbsp;AM to 6&nbsp;AM.</p>
+  <p>You are the night watcher at Hollowmoor Fun Park. Survive from 12&nbsp;AM to 6&nbsp;AM.</p>
   <p style="text-align:left;font-size:max(13px,1.7cqw)">
   &bull; Tap <b>CAMERAS</b> to look around the park. Robots <b>freeze</b> while you watch them!<br>
   &bull; Tap <b>LIGHT</b> to see who's at a door. Heard footsteps? Check it!<br>
@@ -297,7 +297,7 @@ body.horror .ck{display:none}
       <rect y="612" width="1600" height="160" fill="#16202f"/>
       <rect y="770" width="1600" height="130" fill="url(#tile)"/>
       <!-- posters -->
-      <g transform="rotate(-3 560 330)"><rect x="450" y="170" width="220" height="300" rx="8" fill="#ffcc33"/><rect x="462" y="182" width="196" height="276" rx="4" fill="#2a1240"/><g id="posterArt"></g><text x="560" y="420" text-anchor="middle" font-family="Bungee" font-size="22" fill="#ffcc33">WOBBLEBERRY'S</text><text x="560" y="446" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="18" fill="#fff">FUN PARK</text></g>
+      <g transform="rotate(-3 560 330)"><rect x="450" y="170" width="220" height="300" rx="8" fill="#ffcc33"/><rect x="462" y="182" width="196" height="276" rx="4" fill="#2a1240"/><g id="posterArt"></g><text x="560" y="420" text-anchor="middle" font-family="Bungee" font-size="22" fill="#ffcc33">HOLLOWMOOR</text><text x="560" y="446" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="18" fill="#fff">FUN PARK</text></g>
       <g transform="rotate(4 1110 300)"><rect x="1010" y="190" width="200" height="150" fill="#fff" /><path d="M1030 300 q20 -60 40 0 t40 0" stroke="#ff4d5e" stroke-width="6" fill="none"/><circle cx="1170" cy="230" r="22" fill="#ffcc33"/><path d="M1040 320 h140" stroke="#3bceac" stroke-width="10"/><text x="1110" y="215" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="18" fill="#3a6df0" id="drawTxt">MY DAD!</text><rect x="1100" y="180" width="30" height="16" fill="#ffffffaa" transform="rotate(-8 1115 188)"/></g>
       <g transform="rotate(-5 1090 460)"><rect x="1010" y="390" width="160" height="130" fill="#fff8e1"/><text x="1090" y="425" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="15" fill="#3a2410">EMPLOYEE</text><text x="1090" y="445" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="15" fill="#3a2410">OF THE MONTH</text><circle cx="1090" cy="482" r="24" fill="#cfd6e4"/><text x="1090" y="490" text-anchor="middle" font-family="Bungee" font-size="22" fill="#3a2410">?</text></g>
       <!-- clock on wall -->
@@ -398,7 +398,7 @@ body.horror .ck{display:none}
 <section id="win" class="scr card">
   <div id="cert">
     <h2 id="certH">Night Watch Hero!</h2>
-    <p>This certifies that you survived <b>all five nights</b> at Wobbleberry's Fun Park and kept every mascot out of the office.</p>
+    <p>This certifies that you survived <b>all five nights</b> at Hollowmoor Fun Park and kept every mascot out of the office.</p>
     <p style="font-size:max(13px,1.5cqw)">Signed, <b>Gus</b>, Park Manager &middot; Pogo &middot; Rusty &middot; Mabel &middot; Gizmo</p>
     <div id="winArt" style="display:flex;justify-content:center;gap:1cqw;height:13cqw"></div>
   </div>
@@ -503,13 +503,13 @@ const MAB_B={'1B':'1A','2A':'1B','4A':'1B','2B':'2A','4B':'4A'};
 const RETREAT={pogo:'1B',rusty:'5',mabel:'1B'};
 const IV={pogo:4.8,rusty:5.2,mabel:4.4};
 const PHONE=[
-"Hey hey, new night watcher! Gus here, manager of Wobbleberry's Fun Park. So... our robot mascots get a little wiggly at night. They wander around looking for someone to hug, and their hugs are VERY surprising. Here's the trick: watch the cameras. If you hear footsteps, flash the door LIGHT. If a mascot is standing there, shut the DOOR! Doors and lights use power, so don't leave them on all night. Oh, and a secret: the robots freeze while you watch them on camera. Make it to 6 AM and you win. You got this!",
+"Hey hey, new night watcher! Gus here, manager of Hollowmoor Fun Park. So... our robot mascots get a little wiggly at night. They wander around looking for someone to hug, and their hugs are VERY surprising. Here's the trick: watch the cameras. If you hear footsteps, flash the door LIGHT. If a mascot is standing there, shut the DOOR! Doors and lights use power, so don't leave them on all night. Oh, and a secret: the robots freeze while you watch them on camera. Make it to 6 AM and you win. You got this!",
 "Night two! Heads up: Mabel the Moth woke up. She LOVES lights, and she can sneak to EITHER door, so check both sides. Also peek at the Prize Corner camera now and then. Gizmo the Gumball Bot gets all wound up if nobody checks on him.",
 "Wow, you're a natural! About Gizmo: if his curtain opens all the way, he's about to ZOOM down the West Hall. When you hear the alarm, shut the LEFT door fast! He'll just bonk into it. Bonk!",
 "Things are getting busy. Keep an eye on that power meter. If it runs out, the lights go off and... well, somebody might sing you a little song. Just hang in there until 6!",
 "Last night of the week, champ! Everybody's extra bouncy tonight. Use the cameras to freeze them, save your power, and listen for footsteps. I'll have a surprise for you at 6 AM!"];
 const PHONE_H=[
-"Hello? Hey, uh, welcome to Wobbleberry's. I'm Gus, I used to work your shift. Listen carefully. The mascots... they wander at night. Nobody knows why. If one of them gets into your office, well, just don't let that happen. Watch the cameras. They don't move while you watch them. If you hear footsteps, check the door lights. If something is standing there, shut the door. And watch your power. When it runs out, you're on your own in the dark. Good luck. I mean it.",
+"Hello? Hey, uh, welcome to Hollowmoor. I'm Gus, I used to work your shift. Listen carefully. The mascots... they wander at night. Nobody knows why. If one of them gets into your office, well, just don't let that happen. Watch the cameras. They don't move while you watch them. If you hear footsteps, check the door lights. If something is standing there, shut the door. And watch your power. When it runs out, you're on your own in the dark. Good luck. I mean it.",
 "Hey, it's Gus again. You made it. Good. Mabel is awake now. She goes for the lights, either door. I've seen her wings flutter against the glass... Oh, and check on Gizmo in the Prize Corner. If you forget about him for too long, he winds himself up. You'll hear him coming. You won't have long.",
 "Night three. I, uh, I came back for my things today and the Show Stage was empty. In the middle of the day. Somebody had moved them, or... they moved themselves. If Gizmo's curtain is wide open, he's coming. Shut the LEFT door. Don't wait. Don't look. Just shut it.",
 "Hey. Hey, are you there? Listen, I'm calling from the back office, the lights went out and I can hear something in the vents, something walking. If I don't... if this is my last call... keep the doors closed when they come. Don't let them... [static] ...wait. Did you hear that? ...Pogo? Is that y-- [the line goes dead]",
@@ -616,7 +616,7 @@ let S=null, HOUR=45;
 const easy=()=>save.easy;
 function eff(lv){if(!lv)return 0;const h=Math.floor(S.t/HOUR);return Math.min(20,(lv+(h>=2)+(h>=4))*(easy()?.6:1))}
 
-function setMode(){H=!save.easy;document.body.classList.toggle('horror',H);$('#drawTxt').textContent=H?'THEY MOVE':'MY DAD!';$('#posterArt').innerHTML=place('pogo',560,395,.78);$('#plush').innerHTML=ART.rusty(false);$('#mleft h1 small').textContent=H?'they still want to play':'a night-watch survival game'}
+function setMode(){H=!save.easy;document.body.classList.toggle('horror',H);$('#drawTxt').textContent=H?'THEY MOVE':'MY DAD!';$('#posterArt').innerHTML=place('pogo',560,395,.78);$('#plush').innerHTML=ART.rusty(false);$('#mleft h1 small').textContent=H?'the night shift':'a night-watch survival game'}
 function startNight(n,custom){
   audio();setMode();
   HOUR=easy()?40:45;
@@ -707,7 +707,7 @@ function scene(id){
    case '1A':bg=`<rect width="400" height="225" fill="#24123a"/>${[...Array(14)].map((_,i)=>`<circle cx="${(i*67)%400}" cy="${50+(i*37)%80}" r="1.5" fill="#ffe9a8" opacity=".6"/>`).join('')}
 <polygon points="0,170 400,170 400,225 0,225" fill="#3a1d2b"/><rect x="40" y="148" width="320" height="26" fill="#7a4520"/><rect x="40" y="148" width="320" height="5" fill="#a8652f"/>
 <path d="M0 0 H72 Q60 85 78 172 H0Z" fill="#b3203a"/><path d="M400 0 H328 Q340 85 322 172 H400Z" fill="#b3203a"/><path d="M0 0 H400 V20 Q300 34 200 20 Q100 34 0 20Z" fill="#8f1a2f"/>
-<rect x="115" y="26" width="170" height="24" rx="12" fill="#ffcc33"/><text x="200" y="43" text-anchor="middle" font-family="Bungee" font-size="13" fill="#5a1d00">WOBBLEBERRY'S</text>`;
+<rect x="115" y="26" width="170" height="24" rx="12" fill="#ffcc33"/><text x="200" y="43" text-anchor="middle" font-family="Bungee" font-size="13" fill="#5a1d00">HOLLOWMOOR</text>`;
     if(H&&!KEYS.slice(0,3).some(k=>S.m[k].pos==='1A'&&S.m[k].lv>0))bg+=`<text x="200" y="110" text-anchor="middle" font-family="Bungee" font-size="24" fill="#a0101c" opacity=".75" transform="rotate(-4 200 110)">COME PLAY</text>`;
     fg=`<path d="M50 150 l10 -6 l10 6" stroke="#ffcc33" stroke-width="3" fill="none" opacity=".5"/>`;break;
    case '1B':bg=`<rect width="400" height="225" fill="#2a1f2a"/><rect x="40" y="30" width="320" height="60" fill="#3bceac" opacity=".35"/><text x="200" y="68" text-anchor="middle" font-family="Bungee" font-size="20" fill="#ffcc33">SNACKS</text><polygon points="0,150 400,150 400,225 0,225" fill="#3d2b3c"/>`;
