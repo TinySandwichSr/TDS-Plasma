@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Midnight at Wobbleberry's</title>
-<meta name="claude:search" content="A spooky but kid-friendly night-shift survival game set in a closed fun park. You are the night watcher: check security cameras, flash door lights, close doors and save power until 6 AM while four wandering robot mascots try to sneak in for a surprise hug. Five nights of rising difficulty, an easy mode and a custom night, in the style of point-and-click office survival horror games.">
+<title>Wobbleberry's After Dark</title>
+<meta name="claude:search" content="A PG-13 night-shift survival horror game (with a gentle mode for little kids) set in a closed fun park. You are the night watcher: check security cameras, flash door lights, close doors and save power until 6 AM while four wandering robot mascots try to sneak in for a surprise hug. Five nights of rising difficulty, an easy mode and a custom night, in the style of point-and-click office survival horror games.">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#2a1240">
@@ -218,7 +218,8 @@ body.horror .ck{display:none}
 .dm.ghost{display:inline;animation:ghost 2.4s ease-in forwards}
 @keyframes ghost{0%{opacity:0}60%{opacity:.15}70%{opacity:.6}72%{opacity:0}80%{opacity:.9}100%{opacity:1}}
 #toast{position:absolute;z-index:40;left:50%;top:2cqw;transform:translate(-50%,-160%);display:flex;align-items:center;gap:1.2cqw;background:#120d14f2;border:.25cqw solid var(--acc);border-radius:1.4cqw;padding:1cqw 2cqw 1cqw 1.2cqw;transition:transform .4s cubic-bezier(.3,1.4,.5,1);pointer-events:none;box-shadow:0 1cqw 3cqw #000c}
-#toast.on{transform:translate(-50%,0)}
+#toast.on{transform:translate(-50%,0);visibility:visible}
+#toast:not(.on){visibility:hidden;transition:transform .4s,visibility 0s .4s}
 #toast svg{width:4.4cqw;height:4.4cqw;flex:none}
 #toast small{display:block;color:var(--acc);font-weight:900;font-size:max(10px,1.2cqw)}
 #toast b{font-size:max(13px,1.8cqw)}
@@ -241,7 +242,7 @@ body.horror .ck{display:none}
 <section id="menu" class="scr on">
   <div id="stars"></div>
   <div id="mleft">
-    <h1>Midnight at Wobbleberry's<small>a night-watch survival game</small></h1>
+    <h1>Wobbleberry's<br>After Dark<small>a night-watch survival game</small></h1>
     <p>The fun park is closed, but the robot mascots still want to play. Watch the cameras, flash the lights and shut the doors until <b>6&nbsp;AM</b>. Don't run out of power!</p>
     <div class="row">
       <button class="btn" id="bNew">New game</button>

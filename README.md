@@ -15,7 +15,7 @@ Rebuild: `python3 tools/build.py src/ui.html src/engine.js src/importers.js src/
 
 Feeds for 16 ga and 1/8 aluminum are confirmed. The others are starting points, and the G-code header says so.
 
-## Midnight at Wobbleberry's (game)
+## Wobbleberry's After Dark (game)
 
 A kid-friendly night-watch survival game lives in `night-watch/`, separate from the plasma app (its own manifest and service worker).
 
