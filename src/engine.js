@@ -312,7 +312,25 @@
     const tfm = (o.scale === 1 && !o.rotate)
       ? (([x, y]) => [x * S, y * S])
       : (([x, y]) => { const X = x * k, Y = y * k; return [X * cr - Y * sr, X * sr + Y * cr]; });
-    const paths = raw.map(([p, c]) => [p.map(tfm), c]);
+    let paths = raw.map(([p, c]) => [p.map(tfm), c]);
+    // Simple nesting: copies of the whole drawing in a grid, rows filled up to the sheet width.
+    let nest = null;
+    const nCopies = Math.max(1, Math.min(500, Math.floor(o.copies || 1)));
+    if (nCopies > 1) {
+      let a = Infinity, b = Infinity, c2 = -Infinity, d = -Infinity;
+      for (const [p] of paths) for (const [x, y] of p) { a = Math.min(a, x); c2 = Math.max(c2, x); b = Math.min(b, y); d = Math.max(d, y); }
+      const gap = Math.max(0, o.gap == null ? 6.35 : o.gap), pw = c2 - a + gap, ph = d - b + gap;
+      const sheetW = o.sheetW || TABLE_MM;
+      const cols = Math.max(1, Math.min(nCopies, Math.floor((sheetW - 2 * o.margin + gap) / pw) || 1));
+      const rows = Math.ceil(nCopies / cols);
+      const base = paths; paths = [];
+      for (let i = 0; i < nCopies; i++) {
+        const dx = (i % cols) * pw, dy = Math.floor(i / cols) * ph;
+        for (const [p, cl] of base) paths.push([p.map(([x, y]) => [x + dx, y + dy]), cl]);
+      }
+      nest = { copies: nCopies, cols, rows, gap, w: c2 - a, h: d - b };
+      if (cols * pw - gap + 2 * o.margin > sheetW) warn.push('One copy is wider than the sheet width.');
+    }
     const ch = chain(paths, 0.05, o.closeGaps * 25.4);
     let loops = ch.loops;
     // Specks: open bits under 0.25 mm long (CAD/trace leftovers) can't be cut; drop them quietly.
@@ -416,6 +434,7 @@
       `(Stock : XxYxZ : ${fx(W, 0)}x${fx(H, 0)} mm = ${fx(W / 25.4, 2)} x ${fx(H / 25.4, 2)} in)`,
       `(Material : ${M.note})`, `(Contours : ${nParts} parts, ${nHoles} holes - holes cut first)`,
       `(  Tool 1: Plasma Cutter, kerf ${pyf(o.kerf)} mm - kerf comp applied in the path)`];
+    if (nest) hdr.push(`(Nested : ${nest.copies} copies, ${nest.cols} across x ${nest.rows} rows, ${fx(nest.gap / 25.4, 3)} in gap)`);
     if (o.scale !== 1 || o.rotate) hdr.push(`(Scaled ${pyf(o.scale)}x, rotated ${pyf(o.rotate)} deg from the DXF)`);
     hdr.push('', 'G90 G94 G17', 'G21', '',
       `(plasma pierce height ${pyf(M.ph)})`, '(plasma topHeight 0)', `(plasma cutHeight ${pyf(M.ch)})`,
@@ -439,7 +458,7 @@
     const gcode = hdr.concat(body, tail).join('\n') + '\n';
     const sim = simulate(gcode);
     return {
-      gcode, sim, warnings: warn, unit, ins, W, H, F, partW, partH, scale: o.scale, rotate: o.rotate, material: M, nParts, nHoles,
+      gcode, sim, warnings: warn, unit, ins, W, H, F, partW: nest ? nest.w : partW, partH: nest ? nest.h : partH, nest, scale: o.scale, rotate: o.rotate, material: M, nParts, nHoles,
       skipped: opens.map(p => p.map(sh)),
       contours: order.map(c => ({ hole: c.hole, pid: c.hole ? (c.own ? c.own.pid : null) : c.pid, p: c.p.map(sh), pierce: sh(c.pierce) })),
       allParts,

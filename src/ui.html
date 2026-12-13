@@ -37,6 +37,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:0;min-height:cal
 .read .wide{grid-column:1/-1}
 label.t{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+[hidden]{display:none!important}
 button,select,input{font:inherit;font-size:16px;color:inherit}
 button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -90,6 +91,18 @@ input[type=file]{display:none}
       <p class="note" id="matNote"></p>
     </div>
     <div>
+      <label class="t">Feed rate</label>
+      <div class="seg" id="feedSeg" role="group" aria-label="Feed rate" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <button type="button" data-f="mat">Material<span class="u" id="feedMatU"></span></button>
+        <button type="button" data-f="custom">Custom<span class="u">type your own</span></button>
+      </div>
+      <div class="row" id="feedRow" style="margin-top:8px" hidden>
+        <div class="unit" style="flex:2"><input type="number" id="feed" inputmode="decimal" min="1" step="any" aria-label="Custom feed rate"></div>
+        <select id="feedUnit" style="flex:1" aria-label="Feed units"><option value="mm">mm/min</option><option value="in">in/min</option></select>
+      </div>
+      <p class="note" id="feedNote" hidden></p>
+    </div>
+    <div>
       <label class="t">Z motion</label>
       <div class="seg" id="zSeg" role="group" aria-label="Z motion" style="grid-template-columns:repeat(2,minmax(0,1fr))">
         <button type="button" data-z="on">Z on<span class="u">probe + heights</span></button>
@@ -113,6 +126,19 @@ input[type=file]{display:none}
         <button type="button" id="resetT">Reset</button>
       </div>
     </div>
+    <div id="nestBox">
+      <label class="t" for="copies">Nesting (copies)</label>
+      <div class="row">
+        <div class="unit"><input type="number" id="copies" inputmode="numeric" min="1" max="500" step="1" value="1"><span>qty</span></div>
+        <div class="unit"><input type="number" id="nestGap" inputmode="decimal" min="0" step="0.05" value="0.25" aria-label="Gap between copies in inches"><span>in gap</span></div>
+        <button type="button" id="fillBtn">Fill sheet</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <div class="unit"><input type="number" id="sheetW" inputmode="decimal" min="1" step="any" value="60" aria-label="Sheet width in inches"><span>in W</span></div>
+        <div class="unit"><input type="number" id="sheetH" inputmode="decimal" min="1" step="any" value="60" aria-label="Sheet height in inches"><span>in H</span></div>
+      </div>
+      <p class="note" id="nestNote">Copies are laid out in rows across the sheet width. Rotate first if they fit better turned. Gap is between the drawn outlines.</p>
+    </div>
     <div>
       <label class="t" for="units">Drawing units</label>
       <select id="units"><option value="auto">Auto (from the file)</option><option value="in">Inches</option><option value="mm">Millimetres</option></select>
@@ -134,7 +160,6 @@ input[type=file]{display:none}
     <details><summary>G-code</summary><pre id="code"></pre></details>
     <details><summary>Advanced</summary>
       <div class="row" style="margin-top:8px">
-        <div style="flex:1"><label class="t" for="feed">Feed (mm/min)</label><input type="number" id="feed" inputmode="numeric" placeholder="from material"></div>
         <div style="flex:1"><label class="t" for="pierce">Pierce delay (s)</label><input type="number" id="pierce" inputmode="decimal" step="0.1" placeholder="from material"></div>
       </div>
       <div class="row" style="margin-top:8px">
@@ -191,6 +216,19 @@ const baseName = f => f.replace(/\.[^.]+$/, '');
 
 let gmat = 'keep', zOff = false;
 try { zOff = localStorage.getItem('tds.zoff') === '1'; } catch (e) {}
+// custom feed rate: remembered on this phone; the box holds mm/min or in/min
+let feedCustom = false;
+try { const f = JSON.parse(localStorage.getItem('tds.feed') || '{}') || {}; feedCustom = !!f.on; if (f.v) $('feed').value = f.v; if (f.u === 'in') $('feedUnit').value = 'in'; } catch (e) {}
+function saveFeed() { try { localStorage.setItem('tds.feed', JSON.stringify({ on: feedCustom, v: $('feed').value, u: $('feedUnit').value })); } catch (e) {} }
+function feedMM() {   // custom feed in mm/min, or undefined when using the material's feed
+  if (!feedCustom) return undefined;
+  const v = parseFloat($('feed').value); if (!(isFinite(v) && v > 0)) return undefined;
+  return Math.round($('feedUnit').value === 'in' ? v * 25.4 : v);
+}
+$('feedSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; feedCustom = b.dataset.f === 'custom'; saveFeed(); if (feedCustom && !$('feed').value) $('feed').focus(); run(); });
+$('feedUnit').addEventListener('change', () => { saveFeed(); run(); });   // the typed number is read in the picked unit
+$('feed').addEventListener('input', () => { saveFeed(); clearTimeout(feedT); feedT = setTimeout(run, 400); });
+let feedT;
 $('zSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; zOff = b.dataset.z === 'off'; try { localStorage.setItem('tds.zoff', zOff ? '1' : '0'); } catch (er) {} run(); });   // material choice when editing a G-code file: keep the file's feeds by default
 $('mats').innerHTML = `<button type="button" data-m="keep" id="keepBtn" hidden>As in file<span class="u">keep feeds</span></button>` + Object.entries(E.MATERIALS).map(([k, m]) =>
   `<button type="button" data-m="${k}" aria-pressed="${k === mat}">${esc(m.label)}<span class="u">${m.ok ? 'F' + m.F + ' confirmed' : 'F' + m.F + ' guess'}</span></button>`).join('');
@@ -201,10 +239,26 @@ $('mats').addEventListener('click', e => {
   run();
 });
 
+// nesting: sheet size and gap are remembered on this phone; copies reset per file
+function nestNum(id, d, zeroOk) { const v = parseFloat($(id).value); return isFinite(v) && (v > 0 || (zeroOk && v === 0)) ? v : d; }
+try { const n = JSON.parse(localStorage.getItem('tds.nest') || '{}') || {}; for (const k of ['nestGap', 'sheetW', 'sheetH']) if (n[k]) $(k).value = n[k]; } catch (e) {}
+for (const id of ['copies', 'nestGap', 'sheetW', 'sheetH']) $(id).addEventListener('change', () => {
+  try { localStorage.setItem('tds.nest', JSON.stringify({ nestGap: $('nestGap').value, sheetW: $('sheetW').value, sheetH: $('sheetH').value })); } catch (e) {}
+  if (id === 'copies') { const v = Math.round(nestNum('copies', 1)); $('copies').value = Math.min(500, Math.max(1, v)); }
+  st.keep = []; run();
+});
+$('fillBtn').addEventListener('click', () => {
+  const r = st.res; if (!r || !r.partW) return;
+  const g = nestNum('nestGap', 0.25, true) * 25.4, m = 2 * 1.0;   // 1 mm margin each side, as the engine uses
+  const cols = Math.floor((nestNum('sheetW', 60) * 25.4 - m + g) / (r.partW + g));
+  const rows = Math.floor((nestNum('sheetH', 60) * 25.4 - m + g) / (r.partH + g));
+  if (cols < 1 || rows < 1) { $('msg').textContent = 'The part is bigger than the sheet.'; $('msg').classList.add('err'); return; }
+  $('copies').value = Math.min(500, cols * rows); st.keep = []; run();
+});
 function opts(extra) {
   const num = id => { const v = parseFloat($(id).value); return isFinite(v) && v > 0 ? v : undefined; };
   return Object.assign({ material: mat, units: st.units, scale: st.scale, rotate: st.rotate, closeGaps: st.closeGaps,
-    feed: num('feed'), pierce: num('pierce'), kerf: num('kerf') || 1.1, lead: num('lead') || 4,
+    copies: nestNum('copies', 1), gap: nestNum('nestGap', 0.25, true) * 25.4, sheetW: nestNum('sheetW', 60) * 25.4, feed: feedMM(), pierce: num('pierce'), kerf: num('kerf') || 1.1, lead: num('lead') || 4,
     name: $('pname').value.trim() || baseName(st.file), drawing: st.file }, extra || {});
 }
 function run() {
@@ -213,6 +267,14 @@ function run() {
   $('keepBtn').hidden = !gm;
   for (const b of $('mats').children) b.setAttribute('aria-pressed', b.dataset.m === cur);
   const M = E.MATERIALS[cur];
+  $('nestBox').hidden = gm;
+  for (const b of $('feedSeg').children) b.setAttribute('aria-pressed', (b.dataset.f === 'custom') === feedCustom);
+  $('feedRow').hidden = !feedCustom;
+  $('feedMatU').textContent = M ? 'F' + M.F + ' mm/min' : 'as in file';
+  { const f = feedMM(), fn = $('feedNote');
+    fn.hidden = !feedCustom;
+    fn.textContent = !feedCustom ? '' : f ? `Cutting at F${f} mm/min (${(f / 25.4).toFixed(1)} in/min)` + (M ? `, material default is F${M.F}.` : '.') + (f > 6000 ? ' That is very fast for plasma; check the number.' : f < 200 ? ' That is very slow; check the number.' : '')
+      : 'Type a feed rate. Until then the material feed is used.'; }
   if (gm && !M) $('matNote').textContent = "Editing a G-code file: its feeds, pierce delay and heights are kept. Pick a material to swap in that material's feed and pierce delay (heights stay as in the file).";
   else $('matNote').textContent = `${M.note}. Pierce ${M.pierce} s, pierce height ${M.ph} mm, cut height ${M.ch} mm.` + (M.ok ? '' : ' Feed is a starting point, not confirmed on the table.') + (gm ? ' Only feed and pierce delay are swapped into this G-code; heights stay as in the file.' : '');
   try {
@@ -220,10 +282,10 @@ function run() {
       const num = id => { const v = parseFloat($(id).value); return isFinite(v) && v > 0 ? v : undefined; };
       const mk = extra => {
         const g = G.transform(st.gtext, Object.assign({ scale: st.scale, rotate: st.rotate, margin: 1,
-          feed: num('feed') || (M ? M.F : undefined), pierce: num('pierce') || (M ? M.pierce : undefined) }, extra || {}));
+          feed: feedMM() || (M ? M.F : undefined), pierce: num('pierce') || (M ? M.pierce : undefined) }, extra || {}));
         const feeds = [...new Set(g.gcode.split('\n').map(l => (/^[^;(]*G0?1\b[^;(]*F([\d.]+)/.exec(l) || [])[1]).filter(Boolean))];
         return Object.assign(g, { contours: [], skipped: [],
-          F: M || num('feed') ? Math.round((num('feed') || M.F)) : ((feeds.join('/') || '?') + (g.inch ? ' in/min' : '')), material: M || { ok: true, label: 'Feeds as in file' } });
+          F: M || feedMM() ? Math.round((feedMM() || M.F)) : ((feeds.join('/') || '?') + (g.inch ? ' in/min' : '')), material: M || { ok: true, label: 'Feeds as in file' } });
       };
       st.res = mk();
       st.parts = st.res.parts;
@@ -259,7 +321,7 @@ function run() {
   if (document.activeElement !== $('heightIn')) $('heightIn').value = n1(r.partH / 25.4, 3);
   if (document.activeElement !== $('rotDeg')) $('rotDeg').value = n1(st.rotate, 2);
   $('read').innerHTML = `
-    <div class="wide"><span class="big">${n1(r.partW / 25.4)} × ${n1(r.partH / 25.4)} in</span><small>Part size · sheet needed ${n1(r.W / 25.4)} × ${n1(r.H / 25.4)} in from zero</small></div>
+    <div class="wide"><span class="big">${n1(r.partW / 25.4)} × ${n1(r.partH / 25.4)} in</span><small>${r.nest ? r.nest.copies + ' copies (' + r.nest.cols + ' × ' + r.nest.rows + ') · ' : ''}Part size · sheet needed ${n1(r.W / 25.4)} × ${n1(r.H / 25.4)} in from zero</small></div>
     <div><span class="big">${r.nParts} / ${r.nHoles}</span><small>Parts / holes · ${r.sim.pierces.length} pierces</small></div>
     <div><span class="big">${n1(r.sim.min, 1)} min</span><small>${n1(r.sim.cutIn, 0)} in of cut at F${r.F}${r.material.ok ? '' : ' (guess)'}</small></div>`;
   const w = [];
@@ -369,7 +431,7 @@ $('shapeUse').addEventListener('click', () => {
     shapeVals[shapeKind] = v; try { localStorage.setItem('tds.shapes', JSON.stringify(shapeVals)); } catch (e) {}
     const d = SH.SHAPES[shapeKind], pv = parsed.values;
     const label = shapeKind === 'gear' ? `Gear ${pv.od} in ${pv.teeth}T` : shapeKind === 'rectangle' ? `Rectangle ${pv.w} x ${pv.h} in` : shapeKind === 'square' ? `Square ${pv.size} in` : shapeKind === 'circle' ? `Circle ${pv.d} in` : `Star ${pv.points}pt ${pv.d} in`;
-    Object.assign(st, { keep: [], full: null, parsed, gtext: null, kind: 'shape', file: label + '.dxf', sample: false, scale: 1, rotate: 0, closeGaps: 0, units: 'auto' });
+    $('copies').value = 1; Object.assign(st, { keep: [], full: null, parsed, gtext: null, kind: 'shape', file: label + '.dxf', sample: false, scale: 1, rotate: 0, closeGaps: 0, units: 'auto' });
     $('units').value = 'auto'; $('units').disabled = true; $('pname').value = ''; $('fileName').textContent = label + (d ? '' : '');
     $('shapeSheet').classList.remove('on'); run();
   } catch (err) { $('shapeMsg').textContent = err.message; $('shapeMsg').classList.add('err'); }
@@ -422,7 +484,7 @@ $('rotDeg').addEventListener('change', e => { const v = parseFloat(e.target.valu
 $('resetT').addEventListener('click', () => { st.scale = 1; st.rotate = 0; run(); });
 $('units').addEventListener('change', e => { st.units = e.target.value; run(); });
 $('gapBtn').addEventListener('click', () => { st.closeGaps = st.closeGaps ? 0 : Math.max(0, parseFloat($('gapIn').value) || 0); run(); });
-for (const id of ['feed', 'pierce', 'kerf', 'lead', 'pname']) $(id).addEventListener('change', run);
+for (const id of ['pierce', 'kerf', 'lead', 'pname']) $(id).addEventListener('change', run);
 
 // ---------- output
 const fileOut = () => (($('pname').value.trim() || baseName(st.file)).replace(/[^\w .-]/g, '').trim() || 'part') + '.gcode';
