@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TDS Plasma</title>
+<meta name="author" content="Mike Edwards">
+<meta name="copyright" content="© 2026 Mike Edwards. All rights reserved.">
 <meta name="claude:search" content="A phone and tablet tool that turns a DXF, SVG or flat-part STL into plasma table G-code, or edits an existing G-code program. Open a drawing, scale or rotate it, pick the material, and check a backplot preview of every pierce, cut and rapid before saving the cut file. Works like a pocket CAM post-processor for a GRBL plasma table.">
 <meta name="theme-color" content="#1b2226">
 <link rel="manifest" href="manifest.json">
@@ -163,6 +165,7 @@ input[type=file]{display:none}
     </div>
     <div class="msg" id="msg" role="status"></div>
     <p class="note">Set zero about ¼ in inside the sheet corner, and do a dry run in OpenBuilds CONTROL first.</p>
+    <p class="note" id="owner">TDS Plasma © 2026 Mike Edwards. All rights reserved. Do not copy or share without permission.</p>
     <details><summary>G-code</summary><pre id="code"></pre></details>
     <details><summary>Advanced</summary>
       <div class="row" style="margin-top:8px">
@@ -205,7 +208,8 @@ input[type=file]{display:none}
     <div class="msg" id="mMsg" role="status"></div>
   </div>
 </div>
-<script>/* TDS plasma engine: DXF -> plasma G-code for the TDS Fab table (OpenBuilds GRBL / BlackBox,
+<script>/* Copyright (c) 2026 Mike Edwards. All rights reserved. See LICENSE. */
+/* TDS plasma engine: DXF -> plasma G-code for the TDS Fab table (OpenBuilds GRBL / BlackBox,
  * torch height probe). JavaScript port of the tds-plasma-gcode skill's dxf2plasma.py
  * (its built-in DXF reader and miter offset). Runs in a browser or in Node, no dependencies.
  *
@@ -635,7 +639,7 @@ input[type=file]{display:none}
     const F = Math.trunc(M.F);
     const nParts = order.filter(c => !c.hole).length, nHoles = order.length - nParts;
     const hdr = [
-      '(Made by TDS Plasma app - Fusion OpenBuilds GRBL post format)',
+      '(Made by TDS Plasma app (c) 2026 Mike Edwards - Fusion OpenBuilds GRBL post format)',
       '(OpenBuilds CNC : GRBL/BlackBox)', '(Units = mm)', '(Laser UsePierce = true)', '',
       `(Drawing name : ${o.drawing})`, `(Program Name : ${o.name})`,
       `(Stock : XxYxZ : ${fx(W, 0)}x${fx(H, 0)} mm = ${fx(W / 25.4, 2)} x ${fx(H / 25.4, 2)} in)`,
@@ -719,7 +723,8 @@ input[type=file]{display:none}
   else root.TDSPlasma = api;
 })(typeof self !== 'undefined' ? self : this);
 </script>
-<script>/* TDS plasma importers: SVG and STL -> the same path list the DXF reader gives the engine.
+<script>/* Copyright (c) 2026 Mike Edwards. All rights reserved. See LICENSE. */
+/* TDS plasma importers: SVG and STL -> the same path list the DXF reader gives the engine.
  * Output: { paths: [[points_mm, closed], ...], units: 4 (mm), notes: [warnings] }
  * Works in a browser or in Node, no dependencies.
  */
@@ -1029,7 +1034,8 @@ input[type=file]{display:none}
   else root.TDSImport = api;
 })(typeof self !== 'undefined' ? self : this);
 </script>
-<script>/* TDS plasma G-code editor: open an existing plasma program, preview it, scale / rotate it,
+<script>/* Copyright (c) 2026 Mike Edwards. All rights reserved. See LICENSE. */
+/* TDS plasma G-code editor: open an existing plasma program, preview it, scale / rotate it,
  * re-zero it to the corner, and optionally swap the cut feed and pierce delay.
  * Everything else in the file (probe, heights, comments, M-codes) is kept as is.
  * Works in a browser or in Node, no dependencies.
@@ -1327,7 +1333,8 @@ input[type=file]{display:none}
   else root.TDSGcode = api;
 })(typeof self !== 'undefined' ? self : this);
 </script>
-<script>/* TDS plasma shape library: simple parametric parts, sizes in inches.
+<script>/* Copyright (c) 2026 Mike Edwards. All rights reserved. See LICENSE. */
+/* TDS plasma shape library: simple parametric parts, sizes in inches.
  * make(kind, params) -> { paths: [[points_mm, closed]], units: 4, notes: [], kind: 'shape' }
  */
 (function (root) {

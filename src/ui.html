@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TDS Plasma</title>
+<meta name="author" content="Mike Edwards">
+<meta name="copyright" content="© 2026 Mike Edwards. All rights reserved.">
 <meta name="claude:search" content="A phone and tablet tool that turns a DXF, SVG or flat-part STL into plasma table G-code, or edits an existing G-code program. Open a drawing, scale or rotate it, pick the material, and check a backplot preview of every pierce, cut and rapid before saving the cut file. Works like a pocket CAM post-processor for a GRBL plasma table.">
 <meta name="theme-color" content="#1b2226">
 <style>
@@ -157,6 +159,7 @@ input[type=file]{display:none}
     </div>
     <div class="msg" id="msg" role="status"></div>
     <p class="note">Set zero about ¼ in inside the sheet corner, and do a dry run in OpenBuilds CONTROL first.</p>
+    <p class="note" id="owner">TDS Plasma © 2026 Mike Edwards. All rights reserved. Do not copy or share without permission.</p>
     <details><summary>G-code</summary><pre id="code"></pre></details>
     <details><summary>Advanced</summary>
       <div class="row" style="margin-top:8px">

@@ -14,3 +14,7 @@ Live app: https://tinysandwichsr.github.io/TDS-Plasma/ — add it to your home s
 Rebuild: `python3 tools/build.py src/ui.html src/engine.js src/importers.js src/gcode.js src/shapes.js /tmp/app.html && python3 tools/build_pwa.py /tmp/app.html .`
 
 Feeds for 16 ga and 1/8 aluminum are confirmed. The others are starting points, and the G-code header says so.
+
+## Ownership
+
+Copyright (c) 2026 Mike Edwards. All rights reserved. This is not open source: see [LICENSE](LICENSE). The repo is public only so GitHub Pages can host the app.

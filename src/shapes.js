@@ -1,3 +1,4 @@
+/* Copyright (c) 2026 Mike Edwards. All rights reserved. See LICENSE. */
 /* TDS plasma shape library: simple parametric parts, sizes in inches.
  * make(kind, params) -> { paths: [[points_mm, closed]], units: 4, notes: [], kind: 'shape' }
  */

@@ -1,0 +1,19 @@
+Copyright (c) 2026 Mike Edwards. All rights reserved.
+
+TDS Plasma (the app, its source code, its conversion engine, and the
+G-code formats it produces) is the property of Mike Edwards.
+
+No license is granted. You may not copy, modify, distribute, sell,
+sublicense, or make derivative works of this software, in whole or in
+part, without written permission from Mike Edwards.
+
+Permission is given to people Mike Edwards authorizes (such as TDS Fab
+staff) to use the hosted app at https://tinysandwichsr.github.io/TDS-Plasma/
+for their work with him. That permission can be withdrawn at any time.
+
+This repository is public only so the app can be hosted. Being able to
+see the code does not give you any right to use it.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. ALWAYS
+CHECK G-CODE WITH A DRY RUN BEFORE CUTTING. Mike Edwards is not liable
+for any damage, injury, or loss of material from its use.

@@ -1,3 +1,4 @@
+/* Copyright (c) 2026 Mike Edwards. All rights reserved. See LICENSE. */
 /* TDS plasma engine: DXF -> plasma G-code for the TDS Fab table (OpenBuilds GRBL / BlackBox,
  * torch height probe). JavaScript port of the tds-plasma-gcode skill's dxf2plasma.py
  * (its built-in DXF reader and miter offset). Runs in a browser or in Node, no dependencies.
@@ -428,7 +429,7 @@
     const F = Math.trunc(M.F);
     const nParts = order.filter(c => !c.hole).length, nHoles = order.length - nParts;
     const hdr = [
-      '(Made by TDS Plasma app - Fusion OpenBuilds GRBL post format)',
+      '(Made by TDS Plasma app (c) 2026 Mike Edwards - Fusion OpenBuilds GRBL post format)',
       '(OpenBuilds CNC : GRBL/BlackBox)', '(Units = mm)', '(Laser UsePierce = true)', '',
       `(Drawing name : ${o.drawing})`, `(Program Name : ${o.name})`,
       `(Stock : XxYxZ : ${fx(W, 0)}x${fx(H, 0)} mm = ${fx(W / 25.4, 2)} x ${fx(H / 25.4, 2)} in)`,

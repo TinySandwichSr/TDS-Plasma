@@ -1,3 +1,4 @@
+/* Copyright (c) 2026 Mike Edwards. All rights reserved. See LICENSE. */
 /* TDS plasma G-code editor: open an existing plasma program, preview it, scale / rotate it,
  * re-zero it to the corner, and optionally swap the cut feed and pierce delay.
  * Everything else in the file (probe, heights, comments, M-codes) is kept as is.

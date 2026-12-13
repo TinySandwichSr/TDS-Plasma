@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Mike Edwards. All rights reserved. See LICENSE.
 /**
  * TDS Plasma email sender (Google Apps Script).
  * The app sends the G-code here, and this script emails it from your Google account

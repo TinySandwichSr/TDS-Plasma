@@ -1,3 +1,4 @@
+/* Copyright (c) 2026 Mike Edwards. All rights reserved. See LICENSE. */
 /* TDS plasma importers: SVG and STL -> the same path list the DXF reader gives the engine.
  * Output: { paths: [[points_mm, closed], ...], units: 4 (mm), notes: [warnings] }
  * Works in a browser or in Node, no dependencies.
