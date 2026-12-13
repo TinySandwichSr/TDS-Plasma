@@ -292,36 +292,44 @@
     if (o.feed) { M.F = o.feed; M.ok = true; }
     if (o.pierce) M.pierce = o.pierce;
     const warn = (parsed.notes || []).slice();
-    const ins = parsed.units;
-    let raw = readPaths(parsed, 1e-3);
-    if (!raw.length) throw new Error('No geometry found in the DXF.');
-    let xs = [], ys = [];
-    for (const [p] of raw) for (const [x, y] of p) { xs.push(x); ys.push(y); }
-    const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-    let unit;
-    if (o.units !== 'auto') unit = o.units;
-    else if (ins === 1) unit = 'in';
-    else if (ins === 4) unit = 'mm';
-    else {
-      unit = span < 70 ? 'in' : 'mm';
-      warn.push(`DXF has no units set; guessed ${unit} (part spans ${fx(span, 2)}). Check the size, or set the units.`);
+    // read one drawing into mm paths: units (from the file or guessed), then scale + rotate
+    function toMM(pz, units, scale, rotate, label) {
+      const ins = pz.units;
+      let raw = readPaths(pz, 1e-3);
+      if (!raw.length) throw new Error(label ? `No geometry found in ${label}.` : 'No geometry found in the DXF.');
+      let xs = [], ys = [];
+      for (const [p] of raw) for (const [x, y] of p) { xs.push(x); ys.push(y); }
+      const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+      let unit;
+      if (units && units !== 'auto') unit = units;
+      else if (ins === 1) unit = 'in';
+      else if (ins === 4) unit = 'mm';
+      else {
+        unit = span < 70 ? 'in' : 'mm';
+        warn.push(`${label ? label + ': ' : ''}DXF has no units set; guessed ${unit} (part spans ${fx(span, 2)}). Check the size, or set the units.`);
+      }
+      const S = unit === 'in' ? 25.4 : 1.0;
+      raw = readPaths(pz, o.tol / (S * Math.abs(scale || 1)));
+      // scale + rotate about the drawing's center (layout is re-zeroed later anyway)
+      const k = S * (scale || 1), rot = (rotate || 0) * PI / 180, cr = Math.cos(rot), sr = Math.sin(rot);
+      const tfm = (scale === 1 && !rotate)
+        ? (([x, y]) => [x * S, y * S])
+        : (([x, y]) => { const X = x * k, Y = y * k; return [X * cr - Y * sr, X * sr + Y * cr]; });
+      return { paths: raw.map(([p, c]) => [p.map(tfm), c]), unit, ins };
     }
-    const S = unit === 'in' ? 25.4 : 1.0;
-    raw = readPaths(parsed, o.tol / (S * Math.abs(o.scale || 1)));
-    // scale + rotate about the drawing's center (layout is re-zeroed later anyway)
-    const k = S * (o.scale || 1), rot = (o.rotate || 0) * PI / 180, cr = Math.cos(rot), sr = Math.sin(rot);
-    const tfm = (o.scale === 1 && !o.rotate)
-      ? (([x, y]) => [x * S, y * S])
-      : (([x, y]) => { const X = x * k, Y = y * k; return [X * cr - Y * sr, X * sr + Y * cr]; });
-    let paths = raw.map(([p, c]) => [p.map(tfm), c]);
-    // Simple nesting: copies of the whole drawing in a grid, rows filled up to the sheet width.
+    const bbox = ps => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+      for (const [p] of ps) for (const [x, y] of p) { a = Math.min(a, x); c = Math.max(c, x); b = Math.min(b, y); d = Math.max(d, y); }
+      return { x: a, y: b, w: c - a, h: d - b }; };
+    const main = toMM(parsed, o.units, o.scale, o.rotate);
+    const unit = main.unit, ins = main.ins;
+    let paths = main.paths;
+    // Nesting: copies of the drawing, plus any other part files, laid out on the sheet.
     let nest = null;
     const nCopies = Math.max(1, Math.min(500, Math.floor(o.copies || 1)));
-    if (nCopies > 1) {
-      let a = Infinity, b = Infinity, c2 = -Infinity, d = -Infinity;
-      for (const [p] of paths) for (const [x, y] of p) { a = Math.min(a, x); c2 = Math.max(c2, x); b = Math.min(b, y); d = Math.max(d, y); }
-      const gap = Math.max(0, o.gap == null ? 6.35 : o.gap), pw = c2 - a + gap, ph = d - b + gap;
-      const sheetW = o.sheetW || TABLE_MM;
+    const extras = (o.extras || []).filter(x => x && x.parsed && (x.copies || 0) >= 1);
+    const gap = Math.max(0, o.gap == null ? 6.35 : o.gap), sheetW = o.sheetW || TABLE_MM;
+    if (nCopies > 1 && !extras.length) {   // one drawing: plain grid
+      const bb = bbox(paths), pw = bb.w + gap, ph = bb.h + gap;
       const cols = Math.max(1, Math.min(nCopies, Math.floor((sheetW - 2 * o.margin + gap) / pw) || 1));
       const rows = Math.ceil(nCopies / cols);
       const base = paths; paths = [];
@@ -329,8 +337,28 @@
         const dx = (i % cols) * pw, dy = Math.floor(i / cols) * ph;
         for (const [p, cl] of base) paths.push([p.map(([x, y]) => [x + dx, y + dy]), cl]);
       }
-      nest = { copies: nCopies, cols, rows, gap, w: c2 - a, h: d - b };
+      nest = { copies: nCopies, cols, rows, gap, w: bb.w, h: bb.h };
       if (cols * pw - gap + 2 * o.margin > sheetW) warn.push('One copy is wider than the sheet width.');
+    } else if (extras.length) {            // several drawings: rows, tallest first, filled across the sheet width
+      const items = [{ name: o.drawing, paths, n: nCopies }];
+      for (const x of extras) items.push({ name: x.name || 'part', n: Math.min(500, Math.floor(x.copies)),
+        paths: toMM(x.parsed, x.units || 'auto', x.scale || 1, x.rotate || 0, x.name || 'a part file').paths });
+      const inst = [];
+      for (const it of items) { it.bb = bbox(it.paths); for (let i = 0; i < it.n; i++) inst.push(it); }
+      if (inst.length > 1000) throw new Error('Too many parts to nest (over 1000).');
+      inst.sort((p, q) => q.bb.h - p.bb.h);
+      let x = 0, y = 0, rowH = 0, rows = 1, maxX = 0;
+      const avail = sheetW - 2 * o.margin;
+      paths = [];
+      for (const it of inst) {
+        if (x > 0 && x + it.bb.w > avail) { x = 0; y += rowH + gap; rowH = 0; rows++; }
+        if (it.bb.w > avail) warn.push(`${it.name} is wider than the sheet width.`);
+        const dx = x - it.bb.x, dy = y - it.bb.y;
+        for (const [p, cl] of it.paths) paths.push([p.map(([px, py]) => [px + dx, py + dy]), cl]);
+        x += it.bb.w + gap; rowH = Math.max(rowH, it.bb.h); maxX = Math.max(maxX, x - gap);
+      }
+      nest = { copies: inst.length, rows, gap, w: items[0].bb.w, h: items[0].bb.h, kinds: items.length,
+        list: items.map(it => ({ name: it.name, n: it.n, w: it.bb.w, h: it.bb.h })) };
     }
     const ch = chain(paths, 0.05, o.closeGaps * 25.4);
     let loops = ch.loops;
@@ -435,7 +463,9 @@
       `(Stock : XxYxZ : ${fx(W, 0)}x${fx(H, 0)} mm = ${fx(W / 25.4, 2)} x ${fx(H / 25.4, 2)} in)`,
       `(Material : ${M.note})`, `(Contours : ${nParts} parts, ${nHoles} holes - holes cut first)`,
       `(  Tool 1: Plasma Cutter, kerf ${pyf(o.kerf)} mm - kerf comp applied in the path)`];
-    if (nest) hdr.push(`(Nested : ${nest.copies} copies, ${nest.cols} across x ${nest.rows} rows, ${fx(nest.gap / 25.4, 3)} in gap)`);
+    if (nest && nest.list) { hdr.push(`(Nested : ${nest.copies} parts from ${nest.kinds} files, ${nest.rows} rows, ${fx(nest.gap / 25.4, 3)} in gap)`);
+      for (const it of nest.list) hdr.push(`(  ${it.n} x ${String(it.name).replace(/[()]/g, '')})`); }
+    else if (nest) hdr.push(`(Nested : ${nest.copies} copies, ${nest.cols} across x ${nest.rows} rows, ${fx(nest.gap / 25.4, 3)} in gap)`);
     if (o.scale !== 1 || o.rotate) hdr.push(`(Scaled ${pyf(o.scale)}x, rotated ${pyf(o.rotate)} deg from the DXF)`);
     hdr.push('', 'G90 G94 G17', 'G21', '',
       `(plasma pierce height ${pyf(M.ph)})`, '(plasma topHeight 0)', `(plasma cutHeight ${pyf(M.ch)})`,
