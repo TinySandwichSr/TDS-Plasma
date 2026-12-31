@@ -92,6 +92,13 @@ input[type=file]{display:none}
     <div class="drop">Drop a DXF, SVG, STL or G-code file here</div>
   </section>
   <aside class="side">
+    <div>
+      <label class="t">Table</label>
+      <div class="seg" id="tableSeg" role="group" aria-label="Table" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <button type="button" data-t="tds">TDS table<span class="u">OpenBuilds</span></button>
+        <button type="button" data-t="langmuir">Langmuir<span class="u">FireControl</span></button>
+      </div>
+    </div>
     <div class="read" id="read"></div>
     <div>
       <label class="t">Material</label>
@@ -116,6 +123,14 @@ input[type=file]{display:none}
         <button type="button" data-z="on">Z on<span class="u">probe + heights</span></button>
         <button type="button" data-z="off">Z off<span class="u">torch on/off only</span></button>
       </div>
+    </div>
+    <div id="thcBox" hidden>
+      <label class="t">Torch height control (THC)</label>
+      <div class="seg" id="thcSeg" role="group" aria-label="Torch height control" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <button type="button" data-h="on">THC on<span class="u">follows the sheet</span></button>
+        <button type="button" data-h="off">THC off<span class="u">fixed cut height</span></button>
+      </div>
+      <p class="note">Pick THC off if the table only has the touch-off probe.</p>
     </div>
     <div>
       <label class="t" for="scalePct">Scale</label>
@@ -167,7 +182,7 @@ input[type=file]{display:none}
       <button type="button" id="copyBtn">Copy</button>
     </div>
     <div class="msg" id="msg" role="status"></div>
-    <p class="note">Set zero about ¼ in inside the sheet corner, and do a dry run in OpenBuilds CONTROL first.</p>
+    <p class="note" id="dryNote"></p>
     <p class="note" id="owner">TDS Plasma © 2026 Mike Edwards. All rights reserved. Do not copy or share without permission.</p>
     <details><summary>G-code</summary><pre id="code"></pre></details>
     <details><summary>Advanced</summary>
@@ -175,8 +190,12 @@ input[type=file]{display:none}
         <div style="flex:1"><label class="t" for="pierce">Pierce delay (s)</label><input type="number" id="pierce" inputmode="decimal" step="0.1" placeholder="from material"></div>
       </div>
       <div class="row" style="margin-top:8px">
-        <div style="flex:1"><label class="t" for="kerf">Kerf (mm)</label><input type="number" id="kerf" inputmode="decimal" step="0.05" value="1.1"></div>
-        <div style="flex:1"><label class="t" for="lead">Lead-in (mm)</label><input type="number" id="lead" inputmode="decimal" step="0.5" value="4"></div>
+        <div style="flex:1"><label class="t" for="kerf">Kerf (<span class="lu">mm</span>)</label><input type="number" id="kerf" inputmode="decimal" step="any" value="1.1"></div>
+        <div style="flex:1"><label class="t" for="lead">Lead-in (<span class="lu">mm</span>)</label><input type="number" id="lead" inputmode="decimal" step="any" value="4"></div>
+      </div>
+      <div class="row" id="lmHeights" style="margin-top:8px" hidden>
+        <div style="flex:1"><label class="t" for="ph">Pierce height (in)</label><input type="number" id="ph" inputmode="decimal" step="any" placeholder="from material"></div>
+        <div style="flex:1"><label class="t" for="ch">Cut height (in)</label><input type="number" id="ch" inputmode="decimal" step="any" placeholder="from material"></div>
       </div>
       <div style="margin-top:8px"><label class="t" for="pname">Program name</label><input type="text" id="pname"></div>
     </details>
@@ -233,6 +252,24 @@ input[type=file]{display:none}
     '1/4':   { F: 900,  pierce: 2.0, ph: 3.8, ch: 1.5, ok: false, label: '1/4 steel', note: '1/4 steel' },
   };
   const TABLE_MM = 60 * 25.4;
+
+  // Langmuir CrossFire (FireControl) with a PrimeWeld CUT60. Same material keys, but its own numbers, in inches:
+  // feed in/min, pierce delay s, pierce height, cut height, amps. Speeds and amps for 16 ga, 3/16 and 1/4 are
+  // PrimeWeld's published CUT60 chart; 14 ga and the 1/8s are read between chart rows. Pierce delays and heights are
+  // typical values from the Langmuir forum. NONE of it is confirmed on the actual table yet, so ok is false throughout.
+  const lmMat = (ipm, pierce, amps, label) => ({ F: ipm * 25.4, ipm, pierce, ph: 0.15 * 25.4, ch: 0.06 * 25.4, amps, ok: false, label, note: label });
+  const LM_MATERIALS = {
+    '16ga':  lmMat(110, 0.4, 30, '16 ga steel'),
+    '14ga':  lmMat(98, 0.5, 33, '14 ga steel'),
+    '1/8al': lmMat(100, 0.6, 40, '1/8 aluminum'),
+    '1/8':   lmMat(88, 0.6, 39, '1/8 steel'),
+    '3/16':  lmMat(63, 0.8, 45, '3/16 steel'),
+    '1/4':   lmMat(47, 1.0, 45, '1/4 steel'),
+  };
+  const TABLES = {
+    tds: { label: 'TDS table', materials: MATERIALS, kerf: 1.1, w: TABLE_MM, h: TABLE_MM },
+    langmuir: { label: 'Langmuir', materials: LM_MATERIALS, kerf: 0.055 * 25.4, w: 48 * 25.4, h: 24 * 25.4 },
+  };
 
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   // Python str(float): 2.0 -> "2.0", 1.8 -> "1.8"
@@ -500,10 +537,14 @@ input[type=file]{display:none}
   function convert(parsed, opts) {
     const o = Object.assign({ material: '16ga', units: 'auto', kerf: 1.1, margin: 1.0, lead: 4.0,
       closeGaps: 0, tol: 0.02, scale: 1, rotate: 0, name: 'part', drawing: 'part.dxf' }, opts || {});
-    if (!MATERIALS[o.material]) throw new Error('Unknown material ' + o.material);
-    const M = Object.assign({}, MATERIALS[o.material]);
+    const lm = o.table === 'langmuir', TB = TABLES[lm ? 'langmuir' : 'tds'];
+    if (lm && !(opts && opts.kerf)) o.kerf = TB.kerf;
+    if (!TB.materials[o.material]) throw new Error('Unknown material ' + o.material);
+    const M = Object.assign({}, TB.materials[o.material]);
     if (o.feed) { M.F = o.feed; M.ok = true; }
     if (o.pierce) M.pierce = o.pierce;
+    if (lm && o.ph) M.ph = o.ph;
+    if (lm && o.ch) M.ch = o.ch;
     const warn = (parsed.notes || []).slice();
     // read one drawing into mm paths: units (from the file or guessed), then scale + rotate
     function toMM(pz, units, scale, rotate, label) {
@@ -540,7 +581,7 @@ input[type=file]{display:none}
     let nest = null;
     const nCopies = Math.max(1, Math.min(500, Math.floor(o.copies || 1)));
     const extras = (o.extras || []).filter(x => x && x.parsed && (x.copies || 0) >= 1);
-    const gap = Math.max(0, o.gap == null ? 6.35 : o.gap), sheetW = o.sheetW || TABLE_MM;
+    const gap = Math.max(0, o.gap == null ? 6.35 : o.gap), sheetW = o.sheetW || TB.w;
     if (nCopies > 1 && !extras.length) {   // one drawing: plain grid
       const bb = bbox(paths), pw = bb.w + gap, ph = bb.h + gap;
       const cols = Math.max(1, Math.min(nCopies, Math.floor((sheetW - 2 * o.margin + gap) / pw) || 1));
@@ -664,11 +705,20 @@ input[type=file]{display:none}
     }
     const ox = o.margin - minx, oy = o.margin - miny;
     const W = maxx - minx + o.margin, H = maxy - miny + o.margin;
-    if (W > TABLE_MM || H > TABLE_MM) warn.push(`Layout is ${fx(W / 25.4, 1)} x ${fx(H / 25.4, 1)} in - bigger than the 60 x 60 table. Nest long parts at 45 deg.`);
+    if (lm) {
+      const lw = o.sheetW || TB.w, lh = o.sheetH || TB.h;
+      if (W > lw + 0.01 || H > lh + 0.01) warn.push(`Layout is ${fx(W / 25.4, 1)} x ${fx(H / 25.4, 1)} in - bigger than the ${+fx(lw / 25.4, 2)} x ${+fx(lh / 25.4, 2)} in sheet size set under Nesting.`);
+      if (o.z !== false && M.ch >= M.ph) warn.push('Cut height should be lower than pierce height. Check the numbers under Advanced.');
+    } else if (W > TABLE_MM || H > TABLE_MM) warn.push(`Layout is ${fx(W / 25.4, 1)} x ${fx(H / 25.4, 1)} in - bigger than the 60 x 60 table. Nest long parts at 45 deg.`);
     const sh = q => [q[0] + ox, q[1] + oy];
     const fm = v => (Math.abs(v) >= 5e-4 ? fx(v, 3).replace(/0+$/, '').replace(/\.$/, '') : '0');
     const F = Math.trunc(M.F);
     const nParts = order.filter(c => !c.hole).length, nHoles = order.length - nParts;
+    let gcode, sim;
+    if (lm) {
+      gcode = fireControl({ o, M, W, H, order, sh, nest, nParts, nHoles });
+      sim = simulate(gcode, 25.4);
+    } else {
     const hdr = [
       '(Made by TDS Plasma app (c) 2026 Mike Edwards - Fusion OpenBuilds GRBL post format)',
       '(OpenBuilds CNC : GRBL/BlackBox)', '(Units = mm)', '(Laser UsePierce = true)', '',
@@ -699,18 +749,62 @@ input[type=file]{display:none}
       body.push('M5', i < order.length - 1 ? 'G0 Z5' : 'G0 Z15');
     });
     const tail = ['', 'M5', 'G53 G0 Z-10', 'G0 X0 Y0', 'M30'];
-    const gcode = hdr.concat(body, tail).join('\n') + '\n';
-    const sim = simulate(gcode);
+    gcode = hdr.concat(body, tail).join('\n') + '\n';
+    sim = simulate(gcode);
+    }
     return {
-      gcode, sim, warnings: warn, unit, ins, W, H, F, partW: nest ? nest.w : partW, partH: nest ? nest.h : partH, nest, scale: o.scale, rotate: o.rotate, material: M, nParts, nHoles,
+      table: lm ? 'langmuir' : 'tds', gcode, sim, warnings: warn, unit, ins, W, H, F, partW: nest ? nest.w : partW, partH: nest ? nest.h : partH, nest, scale: o.scale, rotate: o.rotate, material: M, nParts, nHoles,
       skipped: opens.map(p => p.map(sh)),
       contours: order.map(c => ({ hole: c.hole, pid: c.hole ? (c.own ? c.own.pid : null) : c.pid, p: c.p.map(sh), pierce: sh(c.pierce) })),
       allParts,
     };
   }
 
+  // ---------------------------------------------------------------- Langmuir FireControl output (inches)
+  // Follows Langmuir's "Post Processing for FireControl" guide and their own v1.6 post: the first line must be the
+  // version code, touch-off is G38.2 / G38.4 / G92, H1 / H0 hand Z to and from torch height control, and the last
+  // line must be (PS<top cut speed>). No G53, G54 or G10 here: those belong to the TDS table's controller.
+  function fireControl({ o, M, W, H, order, sh, nest, nParts, nHoles }) {
+    const f4 = mm => { const s = (mm / 25.4).toFixed(4); return /^-0\.0+$/.test(s) ? s.slice(1) : s; };
+    const txt = s => String(s).replace(/[()]/g, ' ').replace(/[^\x20-\x7e]/g, '_').replace(/\s+/g, ' ').trim();   // plain, un-nested comments
+    const F = +(M.F / 25.4).toFixed(1), z = o.z !== false, thc = z && o.thc !== false;
+    const g = ['(v1.6-af)',
+      '(Made by TDS Plasma app, copyright 2026 Mike Edwards)',
+      '(FOR LANGMUIR FIRECONTROL ONLY - not for the TDS table)',
+      `(Drawing: ${txt(o.drawing)})`, `(Program: ${txt(o.name)})`,
+      `(Material: ${txt(M.note)}, about ${M.amps} amps)`,
+      `(Sheet needed: ${fx(W / 25.4, 2)} x ${fx(H / 25.4, 2)} in from zero)`,
+      `(Contours: ${nParts} parts, ${nHoles} holes - holes cut first)`];
+    if (nest) g.push(`(Nested: ${nest.copies} parts, ${fx(nest.gap / 25.4, 3)} in gap)`);
+    if (o.scale !== 1 || o.rotate) g.push(`(Scaled ${+(o.scale * 100).toFixed(2)} percent, rotated ${+(o.rotate || 0).toFixed(2)} deg from the drawing)`);
+    g.push(`(Kerf ${fx(o.kerf / 25.4, 3)} in, already in the path)`,
+      z ? `(Pierce height ${f4(M.ph)}, cut height ${f4(M.ch)}, pierce delay ${+M.pierce} s, height control ${thc ? 'ON' : 'OFF'})`
+        : `(Z OFF: no touch-off and no height moves, pierce delay ${+M.pierce} s)`);
+    if (!M.ok) g.push('(Feed is a STARTING POINT - not confirmed on this table)');
+    g.push('G90 G94', 'G17', 'G20', 'H0');
+    for (const c of order) {
+      const p = sh(c.pierce);
+      g.push(`G0 X${f4(p[0])} Y${f4(p[1])}`);
+      if (z) g.push('G92 Z0', 'G38.2 Z-5 F100', 'G38.4 Z0.5 F20', 'G92 Z0', 'G0 Z0.02', 'G92 Z0', `G0 Z${f4(M.ph)}`);   // 0.02 = Langmuir's backlash take-up
+      g.push('M3', `G4 P${+M.pierce}`);
+      if (z) g.push(`G1 Z${f4(M.ch)} F100`);
+      if (thc) g.push('H1');
+      let last = null;
+      [c.start, ...c.seq, c.over].forEach((q0, i) => {
+        const q = sh(q0), xy = `X${f4(q[0])} Y${f4(q[1])}`;
+        if (xy !== last) g.push(`G1 ${xy}${i === 0 ? ' F' + F : ''}`);
+        last = xy;
+      });
+      g.push('H0', 'M5');
+      if (z) g.push('G0 Z1');
+    }
+    g.push('M5 M30', `(PS${F})`);
+    return g.join('\n') + '\n';
+  }
+
   // ---------------------------------------------------------------- backplot sim
-  function simulate(gcode) {
+  // U: mm per program unit (25.4 for the inch FireControl programs)
+  function simulate(gcode, U = 1) {
     let x = 0, y = 0, z = 0, torch = false, feed = 0, mode = 'G0', tc = 0, tr = 0, td = 0, cut = 0;
     const issues = [], pierces = [], cuts = [], rapids = [];
     gcode.split('\n').forEach((raw, idx) => {
@@ -719,10 +813,10 @@ input[type=file]{display:none}
       if (/^M3(\s|$)/.test(l)) { torch = true; pierces.push([x, y]); return; }
       if (l.startsWith('M5')) { torch = false; return; }
       const m4 = /^G4 P([\d.]+)/.exec(l); if (m4) { td += parseFloat(m4[1]); return; }
-      if (l.startsWith('G38') || l.startsWith('G10') || l.startsWith('G53')) return;
+      if (l.startsWith('G38') || l.startsWith('G10') || l.startsWith('G53') || l.startsWith('G92')) return;
       const gm = /^G(\d+)/.exec(l); if (gm) mode = 'G' + gm[1];
       const d = {}; let mm; const re = /([XYZF])(-?[\d.]+)/g;
-      while ((mm = re.exec(l))) d[mm[1]] = parseFloat(mm[2]);
+      while ((mm = re.exec(l))) d[mm[1]] = parseFloat(mm[2]) * U;
       if ('F' in d) feed = d.F;
       const nx = 'X' in d ? d.X : x, ny = 'Y' in d ? d.Y : y, nz = 'Z' in d ? d.Z : z;
       const Lxy = Math.hypot(nx - x, ny - y);
@@ -751,7 +845,7 @@ input[type=file]{display:none}
     return L.join('\n');
   }
 
-  const api = { MATERIALS, parseDXF, readPaths, convert, simulate, report, TABLE_MM, _geo: { clean, offset, area, inside, chain } };
+  const api = { MATERIALS, TABLES, parseDXF, readPaths, convert, simulate, report, TABLE_MM, _geo: { clean, offset, area, inside, chain } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TDSPlasma = api;
 })(typeof self !== 'undefined' ? self : this);
@@ -1182,12 +1276,16 @@ input[type=file]{display:none}
   }
 
   // Keep only the picked parts: header + their blocks + footer. Adds a safe-height rapid if the first block was dropped.
+  // Langmuir FireControl programs start with a version code, e.g. (v1.6-af)
+  const isFireControl = text => /^\s*\(v\d+(\.\d+)?-\w+\)/i.test(text);
+
   function keepParts(text, keep) {
     const lines = text.split(/\r\n|\r|\n/), B = blocks(lines), K = new Set(keep);
     const kept = B.filter(b => K.has(b.pid));
     if (!kept.length) throw new Error('The picked part is no longer there. Tap Show all.');
     let safeZ = null;
     walk(lines, { line: (i, L) => { if (L && L.g.includes(0) && !L.special && L.W.Z !== undefined && (safeZ === null || L.W.Z > safeZ)) safeZ = L.W.Z; } });
+    if (isFireControl(text)) safeZ = null;      // its Z zero isn't known until the first touch-off, so no Z move before that
     const out = lines.slice(0, B[0].start);
     if (kept[0] !== B[0] && safeZ !== null) out.push('G0 Z' + safeZ + ' (safe height - parts left out)');
     // the first M3 often carries the S word (M3 S1000) and later ones don't: carry it over if that block was dropped
@@ -1214,6 +1312,7 @@ input[type=file]{display:none}
       const g = sp.words.filter(w => w.L === 'G').map(w => w.v);
       const hasZ = sp.words.some(w => w.L === 'Z');
       if (g.some(v => v >= 38 && v < 39) || (hasZ && g.some(v => v === 53 || v === 10 || v === 92 || v === 28 || v === 30))) { removed++; continue; }
+      if (sp.words.some(w => w.L === 'H' && w.v === 1)) { removed++; continue; }   // FireControl: height control on = Z motion
       if (!hasZ) { out.push(raw); continue; }
       const words = sp.words.filter(w => w.L !== 'Z');
       removed++;
@@ -1304,9 +1403,15 @@ input[type=file]{display:none}
     if (o.pierce && !pierceChanged) warn.push('No pierce delay (G4 P..) was found to replace.');
     if (o.scale !== 1) warn.push(`Scaled ${+(o.scale * 100).toFixed(2)}%: the kerf allowance already in this file was scaled too, so parts come out about ${Math.abs((o.scale - 1) * 0.55).toFixed(2)} mm per side ${o.scale > 1 ? 'big' : 'small'} (with a 1.1 mm kerf). Re-make it from the drawing if that matters.`);
     if (o.scale !== 1 || o.rotate) out.splice(out.findIndex(l => l.trim()) + 1, 0, `(Edited by TDS Plasma app: scaled ${+(o.scale * 100).toFixed(2)}%, rotated ${+o.rotate.toFixed(2)} deg, re-zeroed)`);
+    if (feedChanged && isFireControl(text)) {     // FireControl reads the top cut speed from the last line
+      const k = out.findIndex(l => /^\s*\(PS[\d.]+\)\s*$/i.test(l));
+      if (k >= 0) out[k] = `(PS${+feedOut.toFixed(1)})`;
+    }
     const gcode = out.join('\n').replace(/\n*$/, '\n');
     const sim = simulate(gcode);
-    if (sim.W > 60 * 25.4 || sim.H > 60 * 25.4) warn.push(`Layout is ${(sim.W / 25.4).toFixed(1)} x ${(sim.H / 25.4).toFixed(1)} in - bigger than the 60 x 60 table.`);
+    if (o.limit) {
+      if (sim.W > o.limit[0] + 0.01 || sim.H > o.limit[1] + 0.01) warn.push(`Layout is ${(sim.W / 25.4).toFixed(1)} x ${(sim.H / 25.4).toFixed(1)} in - bigger than the ${+(o.limit[0] / 25.4).toFixed(2)} x ${+(o.limit[1] / 25.4).toFixed(2)} in table.`);
+    } else if (sim.W > 60 * 25.4 || sim.H > 60 * 25.4) warn.push(`Layout is ${(sim.W / 25.4).toFixed(1)} x ${(sim.H / 25.4).toFixed(1)} in - bigger than the 60 x 60 table.`);
     // parts in output coordinates (mm), for tap-to-pick
     const U2 = inch ? 25.4 : 1, B = blocks(gcode.split('\n'));
     const parts = B.filter(b => b.depth % 2 === 0).map(b => ({ pid: b.pid, p: b.pts.map(q => [q[0] * U2, q[1] * U2]) }));
@@ -1361,7 +1466,7 @@ input[type=file]{display:none}
     return g >= 3;
   }
 
-  const api = { transform, simulate, looksLikeGcode, splitLine, blocks, keepParts, stripZ };
+  const api = { transform, simulate, looksLikeGcode, splitLine, blocks, keepParts, stripZ, isFireControl };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TDSGcode = api;
 })(typeof self !== 'undefined' ? self : this);
@@ -1461,50 +1566,80 @@ input[type=file]{display:none}
 const E = window.TDSPlasma, T = window.TDSImport, G = window.TDSGcode, $ = id => document.getElementById(id);
 const SH = window.TDSShapes;
 const st = { keep: [], parts: [], full: null, parsed: SH.make('gear', {}), kind: 'shape', file: 'Gear.dxf', sample: true, scale: 1, rotate: 0, closeGaps: 0, units: 'auto', extras: [], res: null, base: null };
+// Which table the G-code is for. Every other saved setting is kept separately per table.
+let table = 'tds';
+try { if (localStorage.getItem('tds.table') === 'langmuir') table = 'langmuir'; } catch (e) {}
+const isLM = () => table === 'langmuir', MATS = () => E.TABLES[table].materials;
+const K = k => (isLM() ? 'tds.lm.' : 'tds.') + k;
+const store = (k, v) => { try { localStorage.setItem(K(k), v); } catch (e) {} };
+const recall = k => { try { return localStorage.getItem(K(k)); } catch (e) { return null; } };
+const recallObj = k => { try { return JSON.parse(recall(k) || '{}') || {}; } catch (e) { return {}; } };
+const LU = () => (isLM() ? 25.4 : 1);    // kerf and lead-in boxes: inches on the Langmuir, mm on the TDS table
+const feedTxt = mm => (isLM() ? n1(mm / 25.4, 1) + ' in/min' : 'F' + mm);
 let mat = '16ga';
-try { const m = localStorage.getItem('tds.mat'); if (m && E.MATERIALS[m]) mat = m; } catch (e) {}
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const n1 = (v, d = 2) => (Math.round(v * 10 ** d) / 10 ** d).toString();
 const baseName = f => f.replace(/\.[^.]+$/, '');
 
-let gmat = 'keep', zOff = false;
-try { zOff = localStorage.getItem('tds.zoff') === '1'; } catch (e) {}
+let gmat = 'keep', zOff = false, thc = true;
 // custom feed rate: remembered on this phone; the box holds mm/min or in/min
 let feedCustom = false;
-try { const f = JSON.parse(localStorage.getItem('tds.feed') || '{}') || {}; feedCustom = !!f.on; if (f.v) $('feed').value = f.v; if (f.u === 'in') $('feedUnit').value = 'in'; } catch (e) {}
-function saveFeed() { try { localStorage.setItem('tds.feed', JSON.stringify({ on: feedCustom, v: $('feed').value, u: $('feedUnit').value })); } catch (e) {} }
+function saveFeed() { store('feed', JSON.stringify({ on: feedCustom, v: $('feed').value, u: $('feedUnit').value })); }
 function feedMM() {   // custom feed in mm/min, or undefined when using the material's feed
   if (!feedCustom) return undefined;
   const v = parseFloat($('feed').value); if (!(isFinite(v) && v > 0)) return undefined;
-  return Math.round($('feedUnit').value === 'in' ? v * 25.4 : v);
+  const f = $('feedUnit').value === 'in' ? v * 25.4 : v;
+  return isLM() ? f : Math.round(f);
 }
 $('feedSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; feedCustom = b.dataset.f === 'custom'; saveFeed(); if (feedCustom && !$('feed').value) $('feed').focus(); run(); });
 $('feedUnit').addEventListener('change', () => { saveFeed(); run(); });   // the typed number is read in the picked unit
 $('feed').addEventListener('input', () => { saveFeed(); clearTimeout(feedT); feedT = setTimeout(run, 400); });
 let feedT;
-$('zSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; zOff = b.dataset.z === 'off'; try { localStorage.setItem('tds.zoff', zOff ? '1' : '0'); } catch (er) {} run(); });   // material choice when editing a G-code file: keep the file's feeds by default
-$('mats').innerHTML = `<button type="button" data-m="keep" id="keepBtn" hidden>As in file<span class="u">keep feeds</span></button>` + Object.entries(E.MATERIALS).map(([k, m]) =>
-  `<button type="button" data-m="${k}" aria-pressed="${k === mat}">${esc(m.label)}<span class="u">${m.ok ? 'F' + m.F + ' confirmed' : 'F' + m.F + ' guess'}</span></button>`).join('');
+$('zSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; zOff = b.dataset.z === 'off'; store('zoff', zOff ? '1' : '0'); run(); });
+$('thcSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; thc = b.dataset.h === 'on'; store('thc', thc ? '1' : '0'); run(); });   // material choice when editing a G-code file: keep the file's feeds by default
+const drawMats = () => { $('mats').innerHTML = `<button type="button" data-m="keep" id="keepBtn" hidden>As in file<span class="u">keep feeds</span></button>` + Object.entries(MATS()).map(([k, m]) =>
+  `<button type="button" data-m="${k}" aria-pressed="${k === mat}">${esc(m.label)}<span class="u">${isLM() ? n1(m.ipm, 1) + ' in/min · test' : m.ok ? 'F' + m.F + ' confirmed' : 'F' + m.F + ' guess'}</span></button>`).join(''); };
 $('mats').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (st.kind === 'gcode') gmat = b.dataset.m;
-  else { mat = b.dataset.m; try { localStorage.setItem('tds.mat', mat); } catch (er) {} }
+  else { mat = b.dataset.m; store('mat', mat); }
   run();
 });
 
 // nesting: sheet size and gap are remembered on this phone; copies reset per file
 function nestNum(id, d, zeroOk) { const v = parseFloat($(id).value); return isFinite(v) && (v > 0 || (zeroOk && v === 0)) ? v : d; }
-try { const n = JSON.parse(localStorage.getItem('tds.nest') || '{}') || {}; for (const k of ['nestGap', 'sheetW', 'sheetH']) if (n[k]) $(k).value = n[k]; } catch (e) {}
+// load the chosen table's saved settings into the page
+function loadTable() {
+  const T0 = E.TABLES[table], n = recallObj('nest'), f = recallObj('feed'), a = isLM() ? recallObj('adv') : {}, m = recall('mat');
+  mat = m && MATS()[m] ? m : '16ga'; zOff = recall('zoff') === '1'; thc = recall('thc') !== '0';
+  feedCustom = !!f.on; $('feed').value = f.v || ''; $('feedUnit').value = f.u || (isLM() ? 'in' : 'mm');
+  $('nestGap').value = n.nestGap || 0.25; $('sheetW').value = n.sheetW || n1(T0.w / 25.4); $('sheetH').value = n.sheetH || n1(T0.h / 25.4);
+  $('kerf').value = a.kerf || n1(T0.kerf / LU(), 3); $('lead').value = a.lead || (isLM() ? 0.16 : 4);
+  for (const k of ['pierce', 'ph', 'ch']) $(k).value = a[k] || '';
+  for (const x of document.querySelectorAll('.lu')) x.textContent = isLM() ? 'in' : 'mm';
+  $('lmHeights').hidden = !isLM();
+  $('dryNote').textContent = isLM()
+    ? 'Raise the torch clear of the sheet, set X and Y zero about ¼ in inside the sheet corner, and do a dry run in FireControl first. These settings are untested, so make a test cut on scrap.'
+    : 'Set zero about ¼ in inside the sheet corner, and do a dry run in OpenBuilds CONTROL first.';
+  for (const b of $('tableSeg').children) b.setAttribute('aria-pressed', b.dataset.t === table);
+  drawMats();
+}
+$('tableSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.dataset.t === table) return;
+  table = b.dataset.t; try { localStorage.setItem('tds.table', table); } catch (er) {}
+  gmat = 'keep'; st.keep = []; loadTable(); run();
+});
+loadTable();
 for (const id of ['copies', 'nestGap', 'sheetW', 'sheetH']) $(id).addEventListener('change', () => {
-  try { localStorage.setItem('tds.nest', JSON.stringify({ nestGap: $('nestGap').value, sheetW: $('sheetW').value, sheetH: $('sheetH').value })); } catch (e) {}
+  store('nest', JSON.stringify({ nestGap: $('nestGap').value, sheetW: $('sheetW').value, sheetH: $('sheetH').value }));
   if (id === 'copies') { const v = Math.round(nestNum('copies', 1)); $('copies').value = Math.min(500, Math.max(1, v)); }
   st.keep = []; run();
 });
 $('fillBtn').addEventListener('click', () => {
   const r = st.res; if (!r || !r.partW) return;
   const g = nestNum('nestGap', 0.25, true) * 25.4, m = 2 * 1.0;   // 1 mm margin each side, as the engine uses
-  const cols = Math.floor((nestNum('sheetW', 60) * 25.4 - m + g) / (r.partW + g));
-  const rows = Math.floor((nestNum('sheetH', 60) * 25.4 - m + g) / (r.partH + g));
+  const cols = Math.floor((nestNum('sheetW', E.TABLES[table].w / 25.4) * 25.4 - m + g) / (r.partW + g));
+  const rows = Math.floor((nestNum('sheetH', E.TABLES[table].h / 25.4) * 25.4 - m + g) / (r.partH + g));
   if (cols < 1 || rows < 1) { $('msg').textContent = 'The part is bigger than the sheet.'; $('msg').classList.add('err'); return; }
   $('copies').value = Math.min(500, cols * rows); st.keep = []; run();
 });
@@ -1547,8 +1682,9 @@ $('extraList').addEventListener('click', e => {
 });
 function opts(extra) {
   const num = id => { const v = parseFloat($(id).value); return isFinite(v) && v > 0 ? v : undefined; };
-  return Object.assign({ material: mat, units: st.units, scale: st.scale, rotate: st.rotate, closeGaps: st.closeGaps,
-    copies: nestNum('copies', 1), gap: nestNum('nestGap', 0.25, true) * 25.4, sheetW: nestNum('sheetW', 60) * 25.4, extras: st.extras || [], feed: feedMM(), pierce: num('pierce'), kerf: num('kerf') || 1.1, lead: num('lead') || 4,
+  const forLM = isLM() ? { table, sheetH: nestNum('sheetH', 24) * 25.4, z: !zOff, thc, ph: num('ph') && num('ph') * 25.4, ch: num('ch') && num('ch') * 25.4 } : {};
+  return Object.assign(forLM, { material: mat, units: st.units, scale: st.scale, rotate: st.rotate, closeGaps: st.closeGaps,
+    copies: nestNum('copies', 1), gap: nestNum('nestGap', 0.25, true) * 25.4, sheetW: nestNum('sheetW', E.TABLES[table].w / 25.4) * 25.4, extras: st.extras || [], feed: feedMM(), pierce: num('pierce'), kerf: num('kerf') ? num('kerf') * LU() : E.TABLES[table].kerf, lead: num('lead') ? num('lead') * LU() : 4,
     name: $('pname').value.trim() || baseName(st.file), drawing: st.file }, extra || {});
 }
 function run() {
@@ -1556,35 +1692,42 @@ function run() {
   const gm = st.kind === 'gcode', cur = gm ? gmat : mat;
   $('keepBtn').hidden = !gm;
   for (const b of $('mats').children) b.setAttribute('aria-pressed', b.dataset.m === cur);
-  const M = E.MATERIALS[cur];
+  const M = MATS()[cur];
+  $('thcBox').hidden = !isLM() || zOff || gm;
+  for (const b of $('thcSeg').children) b.setAttribute('aria-pressed', (b.dataset.h === 'on') === thc);
   $('nestBox').hidden = gm;
   for (const b of $('feedSeg').children) b.setAttribute('aria-pressed', (b.dataset.f === 'custom') === feedCustom);
   $('feedRow').hidden = !feedCustom;
-  $('feedMatU').textContent = M ? 'F' + M.F + ' mm/min' : 'as in file';
+  $('feedMatU').textContent = M ? (isLM() ? feedTxt(M.F) : 'F' + M.F + ' mm/min') : 'as in file';
   { const f = feedMM(), fn = $('feedNote');
     fn.hidden = !feedCustom;
-    fn.textContent = !feedCustom ? '' : f ? `Cutting at F${f} mm/min (${(f / 25.4).toFixed(1)} in/min)` + (M ? `, material default is F${M.F}.` : '.') + (f > 6000 ? ' That is very fast for plasma; check the number.' : f < 200 ? ' That is very slow; check the number.' : '')
+    fn.textContent = !feedCustom ? '' : f ? (isLM() ? `Cutting at ${feedTxt(f)}` : `Cutting at F${f} mm/min (${(f / 25.4).toFixed(1)} in/min)`) + (M ? `, material default is ${feedTxt(M.F)}.` : '.') + (f > 6000 ? ' That is very fast for plasma; check the number.' : f < 200 ? ' That is very slow; check the number.' : '')
       : 'Type a feed rate. Until then the material feed is used.'; }
   if (gm && !M) $('matNote').textContent = "Editing a G-code file: its feeds, pierce delay and heights are kept. Pick a material to swap in that material's feed and pierce delay (heights stay as in the file).";
+  else if (isLM()) $('matNote').textContent = `${M.note}: PrimeWeld CUT60 at about ${M.amps} A. Pierce ${M.pierce} s, pierce height ${n1(M.ph / 25.4, 3)} in, cut height ${n1(M.ch / 25.4, 3)} in. Starting points only, not tested on this table.` + (gm ? ' Only feed and pierce delay are swapped into this G-code; heights stay as in the file.' : '');
   else $('matNote').textContent = `${M.note}. Pierce ${M.pierce} s, pierce height ${M.ph} mm, cut height ${M.ch} mm.` + (M.ok ? '' : ' Feed is a starting point, not confirmed on the table.') + (gm ? ' Only feed and pierce delay are swapped into this G-code; heights stay as in the file.' : '');
   try {
     if (gm) {
       const num = id => { const v = parseFloat($(id).value); return isFinite(v) && v > 0 ? v : undefined; };
       const mk = extra => {
-        const g = G.transform(st.gtext, Object.assign({ scale: st.scale, rotate: st.rotate, margin: 1,
+        const g = G.transform(st.gtext, Object.assign({ scale: st.scale, rotate: st.rotate, margin: 1, limit: isLM() ? [nestNum('sheetW', 48) * 25.4, nestNum('sheetH', 24) * 25.4] : undefined,
           feed: feedMM() || (M ? M.F : undefined), pierce: num('pierce') || (M ? M.pierce : undefined) }, extra || {}));
         const feeds = [...new Set(g.gcode.split('\n').map(l => (/^[^;(]*G0?1\b[^;(]*F([\d.]+)/.exec(l) || [])[1]).filter(Boolean))];
         return Object.assign(g, { contours: [], skipped: [],
-          F: M || feedMM() ? Math.round((feedMM() || M.F)) : ((feeds.join('/') || '?') + (g.inch ? ' in/min' : '')), material: M || { ok: true, label: 'Feeds as in file' } });
+          F: M || feedMM() ? (isLM() ? feedMM() || M.F : Math.round(feedMM() || M.F)) : ((feeds.join('/') || '?') + (g.inch ? ' in/min' : '')), material: M || { ok: true, label: 'Feeds as in file' } });
       };
       st.res = mk();
       st.parts = st.res.parts;
+      st.wrongTable = G.isFireControl(st.gtext) === isLM() ? '' : isLM()
+        ? "WRONG TABLE: this G-code isn't in Langmuir's FireControl format. Don't run it on the Langmuir. Open the original drawing here and save it for the Langmuir instead."
+        : "WRONG TABLE: this G-code was made for a Langmuir table (FireControl). Don't run it on the TDS table. Open the original drawing here and save it for the TDS table instead.";
       if (st.keep.length) {
         const full = st.res, kept = mk({ keep: st.keep });
         const a = full.sim.pierces[kept.keptIdx[0]] || [0, 0], b = kept.sim.pierces[0] || [0, 0];
         st.full = { r: full, dx: a[0] - b[0], dy: a[1] - b[1] }; st.res = kept;
       } else st.full = null;
     } else {
+      st.wrongTable = '';
       st.res = E.convert(st.parsed, opts());
       st.parts = st.res.contours.filter(c => !c.hole).map(c => ({ pid: c.pid, p: c.p }));
       if (st.keep.length) {
@@ -1597,7 +1740,8 @@ function run() {
     st.res = null; st.full = null; $('read').innerHTML = ''; $('warns').innerHTML = `<li class="bad">${esc(err.message)}</li>`;
     $('code').textContent = ''; $('saveBtn').disabled = $('copyBtn').disabled = $('shareBtn').disabled = true; draw(); return;
   }
-  if (zOff) {
+  if (zOff && isLM() && !gm) st.res.warnings.unshift('Z motion is OFF: no touch-off and no height moves. The torch fires at whatever height it is already at.');
+  else if (zOff) {
     const z = G.stripZ(st.res.gcode);
     st.res.gcode = z.text; st.res.sim = G.simulate(z.text);
     st.res.warnings = ['Z motion is OFF: no probing and no height moves. The torch fires at whatever height it is already at.'].concat(st.res.warnings);
@@ -1613,8 +1757,9 @@ function run() {
   $('read').innerHTML = `
     <div class="wide"><span class="big">${n1(r.partW / 25.4)} × ${n1(r.partH / 25.4)} in</span><small>${r.nest ? (r.nest.list ? r.nest.copies + ' parts from ' + r.nest.kinds + ' files · ' : r.nest.copies + ' copies (' + r.nest.cols + ' × ' + r.nest.rows + ') · ') : ''}Part size · sheet needed ${n1(r.W / 25.4)} × ${n1(r.H / 25.4)} in from zero</small></div>
     <div><span class="big">${r.nParts} / ${r.nHoles}</span><small>Parts / holes · ${r.sim.pierces.length} pierces</small></div>
-    <div><span class="big">${n1(r.sim.min, 1)} min</span><small>${n1(r.sim.cutIn, 0)} in of cut at F${r.F}${r.material.ok ? '' : ' (guess)'}</small></div>`;
+    <div><span class="big">${n1(r.sim.min, 1)} min</span><small>${n1(r.sim.cutIn, 0)} in of cut at ${typeof r.F === 'number' ? feedTxt(r.F) : 'F' + r.F}${r.material.ok ? '' : ' (guess)'}</small></div>`;
   const w = [];
+  if (st.wrongTable) w.push(['bad', st.wrongTable]);
   if (r.sim.issues.length) for (const i of r.sim.issues) w.push(['bad', i]);
   else w.push(['good', 'Checks passed: no torch-on rapids and no torch-off feed moves.']);
   for (const x of r.warnings) w.push([/SKIPPED|bigger/.test(x) ? 'bad' : '', x]);
@@ -1779,10 +1924,17 @@ $('rotDeg').addEventListener('change', e => { const v = parseFloat(e.target.valu
 $('resetT').addEventListener('click', () => { st.scale = 1; st.rotate = 0; run(); });
 $('units').addEventListener('change', e => { st.units = e.target.value; run(); });
 $('gapBtn').addEventListener('click', () => { st.closeGaps = st.closeGaps ? 0 : Math.max(0, parseFloat($('gapIn').value) || 0); run(); });
-for (const id of ['pierce', 'kerf', 'lead', 'pname']) $(id).addEventListener('change', run);
+for (const id of ['pierce', 'kerf', 'lead', 'ph', 'ch', 'pname']) $(id).addEventListener('change', () => {
+  if (isLM()) store('adv', JSON.stringify(Object.fromEntries(['pierce', 'kerf', 'lead', 'ph', 'ch'].map(k => [k, $(k).value]))));
+  run();
+});
 
 // ---------- output
-const fileOut = () => (($('pname').value.trim() || baseName(st.file)).replace(/[^\w .-]/g, '').trim() || 'part') + '.gcode';
+// Langmuir files get their own name ending so the two tables' files can't be mixed up; FireControl opens .nc
+const fileOut = () => {
+  const n = ($('pname').value.trim() || baseName(st.file)).replace(/[^\w .-]/g, '').trim() || 'part';
+  return st.res && G.isFireControl(st.res.gcode) ? n.replace(/_langmuir$/i, '') + '_langmuir.nc' : n + '.gcode';
+};
 let dl = null;
 if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { dl = d; }).catch(() => {});
 const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
@@ -1864,7 +2016,7 @@ $('mSend').addEventListener('click', async () => {
   const to = [...new Set(picked.concat(other))];
   if (!to.length) { mMsg('Pick someone, or type an address.', true); return; }
   const r0 = st.res, name = fileOut();
-  const summary = `${name}\nPart ${n1(r0.partW / 25.4)} x ${n1(r0.partH / 25.4)} in, ${r0.nParts} part(s), ${r0.nHoles} hole(s), ${r0.sim.pierces.length} pierces\n${r0.material.label}, F${r0.F}${r0.material.ok ? '' : ' (feed not confirmed)'}, about ${n1(r0.sim.min, 1)} min\nFrom: ${st.file}` + (r0.warnings.length ? '\n\nWarnings:\n- ' + r0.warnings.join('\n- ') : '');
+  const summary = (G.isFireControl(r0.gcode) ? 'FOR THE LANGMUIR TABLE: load it in FireControl, not OpenBuilds CONTROL.\n' : '') + `${name}\nPart ${n1(r0.partW / 25.4)} x ${n1(r0.partH / 25.4)} in, ${r0.nParts} part(s), ${r0.nHoles} hole(s), ${r0.sim.pierces.length} pierces\n${r0.material.label}, ${typeof r0.F === 'number' ? feedTxt(r0.F) : 'F' + r0.F}${r0.material.ok ? '' : ' (feed not confirmed)'}, about ${n1(r0.sim.min, 1)} min\nFrom: ${st.file}` + (r0.warnings.length ? '\n\nWarnings:\n- ' + r0.warnings.join('\n- ') : '');
   $('mSend').disabled = true; mMsg('Sending…');
   try {
     const res = await fetch(mail.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },

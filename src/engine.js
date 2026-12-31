@@ -21,6 +21,24 @@
   };
   const TABLE_MM = 60 * 25.4;
 
+  // Langmuir CrossFire (FireControl) with a PrimeWeld CUT60. Same material keys, but its own numbers, in inches:
+  // feed in/min, pierce delay s, pierce height, cut height, amps. Speeds and amps for 16 ga, 3/16 and 1/4 are
+  // PrimeWeld's published CUT60 chart; 14 ga and the 1/8s are read between chart rows. Pierce delays and heights are
+  // typical values from the Langmuir forum. NONE of it is confirmed on the actual table yet, so ok is false throughout.
+  const lmMat = (ipm, pierce, amps, label) => ({ F: ipm * 25.4, ipm, pierce, ph: 0.15 * 25.4, ch: 0.06 * 25.4, amps, ok: false, label, note: label });
+  const LM_MATERIALS = {
+    '16ga':  lmMat(110, 0.4, 30, '16 ga steel'),
+    '14ga':  lmMat(98, 0.5, 33, '14 ga steel'),
+    '1/8al': lmMat(100, 0.6, 40, '1/8 aluminum'),
+    '1/8':   lmMat(88, 0.6, 39, '1/8 steel'),
+    '3/16':  lmMat(63, 0.8, 45, '3/16 steel'),
+    '1/4':   lmMat(47, 1.0, 45, '1/4 steel'),
+  };
+  const TABLES = {
+    tds: { label: 'TDS table', materials: MATERIALS, kerf: 1.1, w: TABLE_MM, h: TABLE_MM },
+    langmuir: { label: 'Langmuir', materials: LM_MATERIALS, kerf: 0.055 * 25.4, w: 48 * 25.4, h: 24 * 25.4 },
+  };
+
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   // Python str(float): 2.0 -> "2.0", 1.8 -> "1.8"
   const pyf = v => (Number.isInteger(v) ? v.toFixed(1) : String(v));
@@ -287,10 +305,14 @@
   function convert(parsed, opts) {
     const o = Object.assign({ material: '16ga', units: 'auto', kerf: 1.1, margin: 1.0, lead: 4.0,
       closeGaps: 0, tol: 0.02, scale: 1, rotate: 0, name: 'part', drawing: 'part.dxf' }, opts || {});
-    if (!MATERIALS[o.material]) throw new Error('Unknown material ' + o.material);
-    const M = Object.assign({}, MATERIALS[o.material]);
+    const lm = o.table === 'langmuir', TB = TABLES[lm ? 'langmuir' : 'tds'];
+    if (lm && !(opts && opts.kerf)) o.kerf = TB.kerf;
+    if (!TB.materials[o.material]) throw new Error('Unknown material ' + o.material);
+    const M = Object.assign({}, TB.materials[o.material]);
     if (o.feed) { M.F = o.feed; M.ok = true; }
     if (o.pierce) M.pierce = o.pierce;
+    if (lm && o.ph) M.ph = o.ph;
+    if (lm && o.ch) M.ch = o.ch;
     const warn = (parsed.notes || []).slice();
     // read one drawing into mm paths: units (from the file or guessed), then scale + rotate
     function toMM(pz, units, scale, rotate, label) {
@@ -327,7 +349,7 @@
     let nest = null;
     const nCopies = Math.max(1, Math.min(500, Math.floor(o.copies || 1)));
     const extras = (o.extras || []).filter(x => x && x.parsed && (x.copies || 0) >= 1);
-    const gap = Math.max(0, o.gap == null ? 6.35 : o.gap), sheetW = o.sheetW || TABLE_MM;
+    const gap = Math.max(0, o.gap == null ? 6.35 : o.gap), sheetW = o.sheetW || TB.w;
     if (nCopies > 1 && !extras.length) {   // one drawing: plain grid
       const bb = bbox(paths), pw = bb.w + gap, ph = bb.h + gap;
       const cols = Math.max(1, Math.min(nCopies, Math.floor((sheetW - 2 * o.margin + gap) / pw) || 1));
@@ -451,11 +473,20 @@
     }
     const ox = o.margin - minx, oy = o.margin - miny;
     const W = maxx - minx + o.margin, H = maxy - miny + o.margin;
-    if (W > TABLE_MM || H > TABLE_MM) warn.push(`Layout is ${fx(W / 25.4, 1)} x ${fx(H / 25.4, 1)} in - bigger than the 60 x 60 table. Nest long parts at 45 deg.`);
+    if (lm) {
+      const lw = o.sheetW || TB.w, lh = o.sheetH || TB.h;
+      if (W > lw + 0.01 || H > lh + 0.01) warn.push(`Layout is ${fx(W / 25.4, 1)} x ${fx(H / 25.4, 1)} in - bigger than the ${+fx(lw / 25.4, 2)} x ${+fx(lh / 25.4, 2)} in sheet size set under Nesting.`);
+      if (o.z !== false && M.ch >= M.ph) warn.push('Cut height should be lower than pierce height. Check the numbers under Advanced.');
+    } else if (W > TABLE_MM || H > TABLE_MM) warn.push(`Layout is ${fx(W / 25.4, 1)} x ${fx(H / 25.4, 1)} in - bigger than the 60 x 60 table. Nest long parts at 45 deg.`);
     const sh = q => [q[0] + ox, q[1] + oy];
     const fm = v => (Math.abs(v) >= 5e-4 ? fx(v, 3).replace(/0+$/, '').replace(/\.$/, '') : '0');
     const F = Math.trunc(M.F);
     const nParts = order.filter(c => !c.hole).length, nHoles = order.length - nParts;
+    let gcode, sim;
+    if (lm) {
+      gcode = fireControl({ o, M, W, H, order, sh, nest, nParts, nHoles });
+      sim = simulate(gcode, 25.4);
+    } else {
     const hdr = [
       '(Made by TDS Plasma app (c) 2026 Mike Edwards - Fusion OpenBuilds GRBL post format)',
       '(OpenBuilds CNC : GRBL/BlackBox)', '(Units = mm)', '(Laser UsePierce = true)', '',
@@ -486,18 +517,62 @@
       body.push('M5', i < order.length - 1 ? 'G0 Z5' : 'G0 Z15');
     });
     const tail = ['', 'M5', 'G53 G0 Z-10', 'G0 X0 Y0', 'M30'];
-    const gcode = hdr.concat(body, tail).join('\n') + '\n';
-    const sim = simulate(gcode);
+    gcode = hdr.concat(body, tail).join('\n') + '\n';
+    sim = simulate(gcode);
+    }
     return {
-      gcode, sim, warnings: warn, unit, ins, W, H, F, partW: nest ? nest.w : partW, partH: nest ? nest.h : partH, nest, scale: o.scale, rotate: o.rotate, material: M, nParts, nHoles,
+      table: lm ? 'langmuir' : 'tds', gcode, sim, warnings: warn, unit, ins, W, H, F, partW: nest ? nest.w : partW, partH: nest ? nest.h : partH, nest, scale: o.scale, rotate: o.rotate, material: M, nParts, nHoles,
       skipped: opens.map(p => p.map(sh)),
       contours: order.map(c => ({ hole: c.hole, pid: c.hole ? (c.own ? c.own.pid : null) : c.pid, p: c.p.map(sh), pierce: sh(c.pierce) })),
       allParts,
     };
   }
 
+  // ---------------------------------------------------------------- Langmuir FireControl output (inches)
+  // Follows Langmuir's "Post Processing for FireControl" guide and their own v1.6 post: the first line must be the
+  // version code, touch-off is G38.2 / G38.4 / G92, H1 / H0 hand Z to and from torch height control, and the last
+  // line must be (PS<top cut speed>). No G53, G54 or G10 here: those belong to the TDS table's controller.
+  function fireControl({ o, M, W, H, order, sh, nest, nParts, nHoles }) {
+    const f4 = mm => { const s = (mm / 25.4).toFixed(4); return /^-0\.0+$/.test(s) ? s.slice(1) : s; };
+    const txt = s => String(s).replace(/[()]/g, ' ').replace(/[^\x20-\x7e]/g, '_').replace(/\s+/g, ' ').trim();   // plain, un-nested comments
+    const F = +(M.F / 25.4).toFixed(1), z = o.z !== false, thc = z && o.thc !== false;
+    const g = ['(v1.6-af)',
+      '(Made by TDS Plasma app, copyright 2026 Mike Edwards)',
+      '(FOR LANGMUIR FIRECONTROL ONLY - not for the TDS table)',
+      `(Drawing: ${txt(o.drawing)})`, `(Program: ${txt(o.name)})`,
+      `(Material: ${txt(M.note)}, about ${M.amps} amps)`,
+      `(Sheet needed: ${fx(W / 25.4, 2)} x ${fx(H / 25.4, 2)} in from zero)`,
+      `(Contours: ${nParts} parts, ${nHoles} holes - holes cut first)`];
+    if (nest) g.push(`(Nested: ${nest.copies} parts, ${fx(nest.gap / 25.4, 3)} in gap)`);
+    if (o.scale !== 1 || o.rotate) g.push(`(Scaled ${+(o.scale * 100).toFixed(2)} percent, rotated ${+(o.rotate || 0).toFixed(2)} deg from the drawing)`);
+    g.push(`(Kerf ${fx(o.kerf / 25.4, 3)} in, already in the path)`,
+      z ? `(Pierce height ${f4(M.ph)}, cut height ${f4(M.ch)}, pierce delay ${+M.pierce} s, height control ${thc ? 'ON' : 'OFF'})`
+        : `(Z OFF: no touch-off and no height moves, pierce delay ${+M.pierce} s)`);
+    if (!M.ok) g.push('(Feed is a STARTING POINT - not confirmed on this table)');
+    g.push('G90 G94', 'G17', 'G20', 'H0');
+    for (const c of order) {
+      const p = sh(c.pierce);
+      g.push(`G0 X${f4(p[0])} Y${f4(p[1])}`);
+      if (z) g.push('G92 Z0', 'G38.2 Z-5 F100', 'G38.4 Z0.5 F20', 'G92 Z0', 'G0 Z0.02', 'G92 Z0', `G0 Z${f4(M.ph)}`);   // 0.02 = Langmuir's backlash take-up
+      g.push('M3', `G4 P${+M.pierce}`);
+      if (z) g.push(`G1 Z${f4(M.ch)} F100`);
+      if (thc) g.push('H1');
+      let last = null;
+      [c.start, ...c.seq, c.over].forEach((q0, i) => {
+        const q = sh(q0), xy = `X${f4(q[0])} Y${f4(q[1])}`;
+        if (xy !== last) g.push(`G1 ${xy}${i === 0 ? ' F' + F : ''}`);
+        last = xy;
+      });
+      g.push('H0', 'M5');
+      if (z) g.push('G0 Z1');
+    }
+    g.push('M5 M30', `(PS${F})`);
+    return g.join('\n') + '\n';
+  }
+
   // ---------------------------------------------------------------- backplot sim
-  function simulate(gcode) {
+  // U: mm per program unit (25.4 for the inch FireControl programs)
+  function simulate(gcode, U = 1) {
     let x = 0, y = 0, z = 0, torch = false, feed = 0, mode = 'G0', tc = 0, tr = 0, td = 0, cut = 0;
     const issues = [], pierces = [], cuts = [], rapids = [];
     gcode.split('\n').forEach((raw, idx) => {
@@ -506,10 +581,10 @@
       if (/^M3(\s|$)/.test(l)) { torch = true; pierces.push([x, y]); return; }
       if (l.startsWith('M5')) { torch = false; return; }
       const m4 = /^G4 P([\d.]+)/.exec(l); if (m4) { td += parseFloat(m4[1]); return; }
-      if (l.startsWith('G38') || l.startsWith('G10') || l.startsWith('G53')) return;
+      if (l.startsWith('G38') || l.startsWith('G10') || l.startsWith('G53') || l.startsWith('G92')) return;
       const gm = /^G(\d+)/.exec(l); if (gm) mode = 'G' + gm[1];
       const d = {}; let mm; const re = /([XYZF])(-?[\d.]+)/g;
-      while ((mm = re.exec(l))) d[mm[1]] = parseFloat(mm[2]);
+      while ((mm = re.exec(l))) d[mm[1]] = parseFloat(mm[2]) * U;
       if ('F' in d) feed = d.F;
       const nx = 'X' in d ? d.X : x, ny = 'Y' in d ? d.Y : y, nz = 'Z' in d ? d.Z : z;
       const Lxy = Math.hypot(nx - x, ny - y);
@@ -538,7 +613,7 @@
     return L.join('\n');
   }
 
-  const api = { MATERIALS, parseDXF, readPaths, convert, simulate, report, TABLE_MM, _geo: { clean, offset, area, inside, chain } };
+  const api = { MATERIALS, TABLES, parseDXF, readPaths, convert, simulate, report, TABLE_MM, _geo: { clean, offset, area, inside, chain } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TDSPlasma = api;
 })(typeof self !== 'undefined' ? self : this);

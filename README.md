@@ -11,6 +11,10 @@ Live app: https://tinysandwichsr.github.io/TDS-Plasma/ — add it to your home s
 - `src/ui.html`: the app's page, before the engine and sample are inlined.
 - `tools/`: build scripts and test DXFs.
 
+Tables: a picker switches between the TDS table and a Langmuir CrossFire running FireControl. Langmuir files are in inches,
+follow Langmuir's "Post Processing for FireControl" guide, and save as `<name>_langmuir.nc`. Its cut settings start from the
+PrimeWeld CUT60 chart and are not confirmed on a table yet. TDS table output is not affected by the Langmuir code.
+
 Rebuild: `python3 tools/build.py src/ui.html src/engine.js src/importers.js src/gcode.js src/shapes.js /tmp/app.html && python3 tools/build_pwa.py /tmp/app.html .`
 
 Feeds for 16 ga and 1/8 aluminum are confirmed. The others are starting points, and the G-code header says so.

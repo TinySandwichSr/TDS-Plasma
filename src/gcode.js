@@ -113,12 +113,16 @@
   }
 
   // Keep only the picked parts: header + their blocks + footer. Adds a safe-height rapid if the first block was dropped.
+  // Langmuir FireControl programs start with a version code, e.g. (v1.6-af)
+  const isFireControl = text => /^\s*\(v\d+(\.\d+)?-\w+\)/i.test(text);
+
   function keepParts(text, keep) {
     const lines = text.split(/\r\n|\r|\n/), B = blocks(lines), K = new Set(keep);
     const kept = B.filter(b => K.has(b.pid));
     if (!kept.length) throw new Error('The picked part is no longer there. Tap Show all.');
     let safeZ = null;
     walk(lines, { line: (i, L) => { if (L && L.g.includes(0) && !L.special && L.W.Z !== undefined && (safeZ === null || L.W.Z > safeZ)) safeZ = L.W.Z; } });
+    if (isFireControl(text)) safeZ = null;      // its Z zero isn't known until the first touch-off, so no Z move before that
     const out = lines.slice(0, B[0].start);
     if (kept[0] !== B[0] && safeZ !== null) out.push('G0 Z' + safeZ + ' (safe height - parts left out)');
     // the first M3 often carries the S word (M3 S1000) and later ones don't: carry it over if that block was dropped
@@ -145,6 +149,7 @@
       const g = sp.words.filter(w => w.L === 'G').map(w => w.v);
       const hasZ = sp.words.some(w => w.L === 'Z');
       if (g.some(v => v >= 38 && v < 39) || (hasZ && g.some(v => v === 53 || v === 10 || v === 92 || v === 28 || v === 30))) { removed++; continue; }
+      if (sp.words.some(w => w.L === 'H' && w.v === 1)) { removed++; continue; }   // FireControl: height control on = Z motion
       if (!hasZ) { out.push(raw); continue; }
       const words = sp.words.filter(w => w.L !== 'Z');
       removed++;
@@ -235,9 +240,15 @@
     if (o.pierce && !pierceChanged) warn.push('No pierce delay (G4 P..) was found to replace.');
     if (o.scale !== 1) warn.push(`Scaled ${+(o.scale * 100).toFixed(2)}%: the kerf allowance already in this file was scaled too, so parts come out about ${Math.abs((o.scale - 1) * 0.55).toFixed(2)} mm per side ${o.scale > 1 ? 'big' : 'small'} (with a 1.1 mm kerf). Re-make it from the drawing if that matters.`);
     if (o.scale !== 1 || o.rotate) out.splice(out.findIndex(l => l.trim()) + 1, 0, `(Edited by TDS Plasma app: scaled ${+(o.scale * 100).toFixed(2)}%, rotated ${+o.rotate.toFixed(2)} deg, re-zeroed)`);
+    if (feedChanged && isFireControl(text)) {     // FireControl reads the top cut speed from the last line
+      const k = out.findIndex(l => /^\s*\(PS[\d.]+\)\s*$/i.test(l));
+      if (k >= 0) out[k] = `(PS${+feedOut.toFixed(1)})`;
+    }
     const gcode = out.join('\n').replace(/\n*$/, '\n');
     const sim = simulate(gcode);
-    if (sim.W > 60 * 25.4 || sim.H > 60 * 25.4) warn.push(`Layout is ${(sim.W / 25.4).toFixed(1)} x ${(sim.H / 25.4).toFixed(1)} in - bigger than the 60 x 60 table.`);
+    if (o.limit) {
+      if (sim.W > o.limit[0] + 0.01 || sim.H > o.limit[1] + 0.01) warn.push(`Layout is ${(sim.W / 25.4).toFixed(1)} x ${(sim.H / 25.4).toFixed(1)} in - bigger than the ${+(o.limit[0] / 25.4).toFixed(2)} x ${+(o.limit[1] / 25.4).toFixed(2)} in table.`);
+    } else if (sim.W > 60 * 25.4 || sim.H > 60 * 25.4) warn.push(`Layout is ${(sim.W / 25.4).toFixed(1)} x ${(sim.H / 25.4).toFixed(1)} in - bigger than the 60 x 60 table.`);
     // parts in output coordinates (mm), for tap-to-pick
     const U2 = inch ? 25.4 : 1, B = blocks(gcode.split('\n'));
     const parts = B.filter(b => b.depth % 2 === 0).map(b => ({ pid: b.pid, p: b.pts.map(q => [q[0] * U2, q[1] * U2]) }));
@@ -292,7 +303,7 @@
     return g >= 3;
   }
 
-  const api = { transform, simulate, looksLikeGcode, splitLine, blocks, keepParts, stripZ };
+  const api = { transform, simulate, looksLikeGcode, splitLine, blocks, keepParts, stripZ, isFireControl };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TDSGcode = api;
 })(typeof self !== 'undefined' ? self : this);
