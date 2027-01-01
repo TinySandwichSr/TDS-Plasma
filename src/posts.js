@@ -12,27 +12,27 @@
   const zForm = ['grbl', 'mach3', 'uccnc'];
   const probing = p => ['g38', 'g31', 'g28'].includes(p.touch);
   const FIELDS = [
-    { g: 'Touch-off and height', k: 'touch', t: 'pick', on: zForm, label: 'How it finds the sheet',
+    { g: 'Touch-off and height', k: 'touch', main: true, t: 'pick', on: zForm, label: 'How it finds the sheet',
       pick: { g38: 'Probe (G38.2)', g31: 'Probe (G31)', g28: 'Floating head on the Z home switch (G28.1)', hand: 'No probe. I zero Z on the sheet by hand', custom: 'My own touch-off code' },
       allow: { grbl: ['g38', 'hand', 'custom'], mach3: ['g31', 'g28', 'hand', 'custom'], uccnc: ['g31', 'hand', 'custom'] } },
-    { g: 'Touch-off and height', k: 'touchCode', t: 'lines', on: zForm, only: p => p.touch === 'custom', label: 'Touch-off code',
+    { g: 'Touch-off and height', k: 'touchCode', main: true, t: 'lines', on: zForm, only: p => p.touch === 'custom', label: 'Touch-off code',
       hint: 'Must leave Z at 0 on top of the sheet. You can use {offset}, {pierce}, {speed} and {max}; the app fills them in.' },
-    { g: 'Touch-off and height', k: 'offset', t: 'len', zero: true, on: zForm, only: p => probing(p) || p.touch === 'custom', label: 'Touch-off offset',
+    { g: 'Touch-off and height', k: 'offset', main: true, t: 'len', zero: true, on: zForm, only: p => probing(p) || p.touch === 'custom', label: 'Touch-off offset',
       hint: 'How far the torch keeps moving after the tip touches, before the switch trips. To measure: lay paper on the sheet, jog down slowly until the switch trips, zero Z, then jog up until the paper just slides out. That Z number is the offset.' },
     { g: 'Touch-off and height', k: 'probeF', t: 'speed', on: [...zForm, 'masso', 'avid'], only: p => ['masso', 'avid'].includes(p.ctrl) || probing(p) || p.touch === 'custom', label: 'Touch-off speed', hint: 'If you measured a touch-off offset, measure it again after you change this.' },
     { g: 'Touch-off and height', k: 'probeMax', t: 'len', on: zForm, only: p => ['g38', 'g31', 'custom'].includes(p.touch), label: 'Longest touch-off move', hint: 'The probe gives up after this far. Start with the torch closer to the sheet than this.' },
-    { g: 'Touch-off and height', k: 'zero', t: 'pick', on: ['avid'], label: 'How it finds the sheet', pick: { M3002: 'Ohmic, through the torch tip (M3002)', M3003: 'Switch in the torch mount (M3003)' },
+    { g: 'Touch-off and height', k: 'zero', main: true, t: 'pick', on: ['avid'], label: 'How it finds the sheet', pick: { M3002: 'Ohmic, through the torch tip (M3002)', M3003: 'Switch in the torch mount (M3003)' },
       hint: 'These are macros that Avid puts on its tables. M3003 allows 2.25 mm (0.0886 in) for the switch.' },
-    { g: 'Touch-off and height', k: 'lift', t: 'len', on: [...zForm, 'masso', 'avid'], label: 'Lift between cuts' },
+    { g: 'Touch-off and height', k: 'lift', main: true, t: 'len', on: [...zForm, 'masso', 'avid'], label: 'Lift between cuts' },
     { g: 'Touch-off and height', k: 'homed', t: 'yes', on: [...zForm, 'masso'], label: 'Raise Z to the top at the start and end', hint: 'Only if the table homes its Z axis every time it is turned on. Without homing, Z could go anywhere.' },
     { g: 'Touch-off and height', k: 'safeZ', t: 'len', zero: true, neg: true, on: [...zForm, 'masso'], only: p => p.homed, label: 'Top position (machine Z)' },
-    { g: 'Torch', k: 'cutset', t: 'pick', on: ['tormach'], label: 'Speed, pierce and heights come from', pick: { fs: 'The metal picked in PathPilot (AutoFS)', app: 'This app' },
+    { g: 'Torch', k: 'cutset', main: true, t: 'pick', on: ['tormach'], label: 'Speed, pierce and heights come from', pick: { fs: 'The metal picked in PathPilot (AutoFS)', app: 'This app' },
       hint: 'PathPilot always supplies the arc volts and amps, so pick the metal there either way.' },
-    { g: 'Torch', k: 'fire', t: 'pick', on: ['torchmate4'], label: 'What turns the torch on', pick: { move: 'The cutting moves (no codes in the file)', m50: 'M50 on, M51 off' },
+    { g: 'Torch', k: 'fire', main: true, t: 'pick', on: ['torchmate4'], label: 'What turns the torch on', pick: { move: 'The cutting moves (no codes in the file)', m50: 'M50 on, M51 off' },
       hint: 'Look at a file that already cuts on this table. If it has no M codes, leave this on cutting moves.' },
     { g: 'Torch', k: 'on', t: 'code', on: zForm, label: 'Torch on code' },
     { g: 'Torch', k: 'off', t: 'code', on: zForm, label: 'Torch off code' },
-    { g: 'Torch', k: 'dwell', t: 'pick', on: zForm, label: 'Pierce delay is written in', pick: { s: 'Seconds', ms: 'Milliseconds' },
+    { g: 'Torch', k: 'dwell', main: true, t: 'pick', on: zForm, label: 'Pierce delay is written in', pick: { s: 'Seconds', ms: 'Milliseconds' },
       hint: 'Must match the control software. If it is wrong, the torch either moves right away or sits there burning. Check it in the dry run.' },
     { g: 'Torch', k: 'endDelay', t: 'sec', zero: true, label: 'Wait after torch off', on: [...zForm, 'plasmac', 'arcdroid'] },
     { g: 'Torch', k: 'over', t: 'len', zero: true, label: 'Overlap at the end of a cut' },
@@ -41,7 +41,7 @@
     { g: 'Torch height control (THC)', k: 'thcOff', t: 'code', on: [...zForm, 'masso', 'avid'], label: 'THC off code' },
     { g: 'Torch height control (THC)', k: 'g200', t: 'code', on: ['masso'], label: 'Extra G200 settings', hint: 'V = arc volts (0 = automatic), A = anti-dive, O = 0 touch switch or 1 ohmic, S = 1 stops after each pierce.' },
     { g: 'File', k: 'units', t: 'pick', on: [...zForm, 'plasmac', 'arcdroid', 'avid', 'tormach', 'wincnc', 'torchmate', 'torchmate4'], label: 'Units', pick: { mm: 'Millimetres', in: 'Inches' } },
-    { g: 'File', k: 'margin', t: 'len', zero: true, label: 'Space between zero and the first cut', hint: 'Keeps the touch-off on the metal when zero is at the corner of the sheet.' },
+    { g: 'File', k: 'margin', main: true, t: 'len', zero: true, label: 'Space between zero and the first cut', hint: 'Keeps the touch-off on the metal when zero is at the corner of the sheet.' },
     { g: 'File', k: 'park', t: 'yes', on: [...zForm, 'plasmac', 'masso', 'arcdroid', 'avid', 'tormach', 'wincnc', 'torchmate'], label: 'Go back to X0 Y0 at the end' },
     { g: 'File', k: 'end', t: 'pick', on: zForm, label: 'Last line', pick: { M30: 'M30', M2: 'M2' } },
     { g: 'File', k: 'ext', t: 'pick', label: 'File type', pick: { gcode: '.gcode', nc: '.nc', tap: '.tap', ngc: '.ngc', gm: '.gm', fgc: '.fgc', txt: '.txt' } },
@@ -194,9 +194,9 @@
     else if (C === 'plasmac') g.push('M190 P-1', 'M2');
     else if (C !== 'arcdroid') g.push(P.end);          // M30 isn't on the ArcDroid's list of codes
 
-    if (!auto && z && P.touch === 'custom' && !many(P.touchCode).length) warn.push('NOT READY: there is no touch-off code yet. Add it in Table setup.');
-    if (!auto && z && ['g38', 'g31', 'g28'].includes(P.touch) && !(o.setup && typeof o.setup.offset === 'number')) warn.push(`NOT READY: the touch-off offset is still our guess (${num(P.offset)} ${inch ? 'in' : 'mm'}). Measure yours and enter it in Table setup, or the torch will cut too high or drag.`);
-    if (!auto && z && P.lift <= M.ch) warn.push('Lift between cuts should be higher than the cut height. Check Table setup.');
+    if (!auto && z && P.touch === 'custom' && !many(P.touchCode).length) warn.push('NOT READY: there is no touch-off code yet. Add it under Your table in step 2.');
+    if (!auto && z && ['g38', 'g31', 'g28'].includes(P.touch) && !(o.setup && typeof o.setup.offset === 'number')) warn.push(`NOT READY: the touch-off offset is still our guess (${num(P.offset)} ${inch ? 'in' : 'mm'}). Measure yours and type it in step 2, or the torch will cut too high or drag.`);
+    if (!auto && z && P.lift <= M.ch) warn.push('Lift between cuts should be higher than the cut height. Check step 2.');
     if (!auto && P.dwell === 'ms') warn.push('Pierce delay is written in milliseconds. Make sure the control software is set the same way.');
     if (C === 'tormach') warn.push(noF ? 'The speed, pierce delay and heights come from the metal you pick in PathPilot. The ones on this screen are not in the file.' : 'Pick the metal in PathPilot too. It sets the arc volts and amps.');
     else if (!sends(P).pierce) warn.push(`The pierce delay and heights are not in this file. Set them in ${PRESETS[C].soft}.`);

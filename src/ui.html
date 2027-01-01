@@ -75,16 +75,17 @@ input[type=file]{display:none}
 .who label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:var(--bg);font-weight:600;cursor:pointer}
 .who input{width:20px;height:20px;accent-color:var(--acc)}
 .linkish{background:none;border:0;color:var(--acc);padding:0;min-height:44px;font-weight:600;align-self:flex-start}
-#setupFields{display:flex;flex-direction:column}
-#setupFields details{border-top:1px solid var(--line)}#setupFields details:last-child{border-bottom:1px solid var(--line)}
-#setupFields details>div{margin-bottom:16px}
-#setupFields summary{font:700 20px/1.1 'Barlow Condensed',Barlow,sans-serif;padding:14px 0}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}
+.fields>*{grid-column:1/-1}.fields>.half{grid-column:auto}
+.fields textarea{width:100%;min-height:84px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;color:inherit;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px}
+.fields input.code{font-family:ui-monospace,Menlo,Consolas,monospace}
+.fields .note{margin-top:4px}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px}.nums label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}.nums+.note{margin-top:8px}
+.step{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding-top:16px;margin-top:6px}.step:first-child{border:0;padding:0;margin:0}
+.step h2{margin:0;flex:1;font-size:26px}.step b{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--acc);color:light-dark(#fff,#12171a);font-size:16px}
 summary{min-height:44px;padding:10px 0;cursor:pointer}
 .mtop{position:sticky;top:-18px;z-index:1;display:flex;align-items:center;gap:12px;margin:-18px -16px 0;padding:14px 16px 10px;background:var(--panel);border-radius:16px 16px 0 0;border-bottom:1px solid var(--line)}.mtop h2{flex:1}
 body.lock{overflow:hidden}
-#setupFields textarea{width:100%;min-height:84px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;color:inherit;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px}
-#setupFields input.code{font-family:ui-monospace,Menlo,Consolas,monospace}
-#setupFields .note{margin-top:4px}
 .unit.wideu input{padding-right:66px}
 ol.steps{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px}
 ol.steps li::marker{font-weight:700;color:var(--acc)}
@@ -103,6 +104,7 @@ ol.steps li::marker{font-weight:700;color:var(--acc)}
 .clip h4{margin:10px 0 6px;font-size:18px;line-height:1.25}
 .clip video{display:block;width:100%;aspect-ratio:4/3;border-radius:10px;background:var(--bed);cursor:pointer}
 .clip ol{margin:0;padding-left:22px}.clip li{margin:3px 0}
+@media(min-width:861px){.view{position:sticky;top:0;align-self:start;height:100vh}}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}.side{border-left:0}.view{min-height:56vh}}
 </style>
 </head>
@@ -116,8 +118,8 @@ ol.steps li::marker{font-weight:700;color:var(--acc)}
     <div class="drop">Drop a DXF, SVG, STL or G-code file here</div>
   </section>
   <aside class="side">
+    <div class="step"><b>1</b><h2>Pick table</h2><button type="button" id="howBtn">How to</button></div>
     <div>
-      <label class="t">Table</label>
       <div class="seg" id="tableSeg" role="group" aria-label="Table">
         <button type="button" data-t="tds">TDS table<span class="u">OpenBuilds</span></button>
         <button type="button" data-t="langmuir">Langmuir<span class="u">FireControl</span></button>
@@ -126,21 +128,16 @@ ol.steps li::marker{font-weight:700;color:var(--acc)}
       <div id="otherBox" hidden>
         <label class="t" for="ctrl" style="margin-top:12px">Which table?</label>
         <select id="ctrl"></select>
-        <div class="row" style="margin-top:8px"><button type="button" id="setupBtn" style="flex:1">Table setup</button></div>
         <p class="note" id="ctrlNote" style="margin-top:8px"></p>
       </div>
     </div>
-    <div class="row">
-      <button type="button" id="testBtn" style="flex:1">Test cut</button>
-      <button type="button" id="howBtn" style="flex:1">How to</button>
-    </div>
-    <div class="read" id="read"></div>
+    <div class="step"><b>2</b><h2>Set conditions</h2></div>
     <div>
       <label class="t">Material</label>
       <div class="seg" id="mats" role="group" aria-label="Material"></div>
       <p class="note" id="matNote"></p>
     </div>
-    <div>
+    <div id="feedBox">
       <label class="t">Feed rate</label>
       <div class="seg" id="feedSeg" role="group" aria-label="Feed rate" style="grid-template-columns:repeat(2,minmax(0,1fr))">
         <button type="button" data-f="mat">Material<span class="u" id="feedMatU"></span></button>
@@ -151,6 +148,19 @@ ol.steps li::marker{font-weight:700;color:var(--acc)}
         <select id="feedUnit" style="flex:1" aria-label="Feed units"><option value="mm">mm/min</option><option value="in">in/min</option></select>
       </div>
       <p class="note" id="feedNote" hidden></p>
+    </div>
+    <div>
+      <label class="t">Cut settings</label>
+      <div class="nums">
+        <div id="pierceBox"><label for="pierce">Pierce delay</label><div class="unit"><input type="number" id="pierce" inputmode="decimal" step="0.1"><span>s</span></div></div>
+        <div><label for="kerf">Kerf</label><div class="unit"><input type="number" id="kerf" inputmode="decimal" step="any" value="1.1"><span class="lu">mm</span></div></div>
+        <div><label for="lead">Lead-in</label><div class="unit"><input type="number" id="lead" inputmode="decimal" step="any" value="4"><span class="lu">mm</span></div></div>
+        <div class="hts"><label for="ph">Pierce height</label><div class="unit"><input type="number" id="ph" inputmode="decimal" step="any"><span class="lu">in</span></div></div>
+        <div class="hts"><label for="ch">Cut height</label><div class="unit"><input type="number" id="ch" inputmode="decimal" step="any"><span class="lu">in</span></div></div>
+        <div class="hts" id="sbBox"><label for="sb">Springback</label><div class="unit"><input type="number" id="sb" inputmode="decimal" step="any" placeholder="0.02"><span>in</span></div></div>
+      </div>
+      <p class="note" id="numNote">Gray numbers come from the metal you picked. Type over one to change it.</p>
+      <button type="button" class="linkish" id="numReset" hidden>Use the metal's numbers</button>
     </div>
     <div id="zBox">
       <label class="t">Z motion</label>
@@ -167,6 +177,12 @@ ol.steps li::marker{font-weight:700;color:var(--acc)}
       </div>
       <p class="note" id="thcNote">Leave it off unless the table has THC and it is set up in FireControl. The touch-off probe works either way.</p>
     </div>
+    <div id="ownBox" hidden>
+      <label class="t">Your table</label>
+      <div class="fields" id="mainFields"></div>
+      <div class="row" style="margin-top:14px"><button type="button" id="setupBtn" style="flex:1">All table settings</button></div>
+    </div>
+    <div class="step"><b>3</b><h2>Adjust and select cut</h2></div>
     <div>
       <label class="t" for="scalePct">Scale</label>
       <div class="row">
@@ -210,7 +226,11 @@ ol.steps li::marker{font-weight:700;color:var(--acc)}
       <div class="row" style="margin-top:8px"><div class="unit"><input type="number" id="gapIn" inputmode="decimal" step="0.01" min="0" value="0"><span>in</span></div><button type="button" id="gapBtn">Close gaps</button></div>
     </div>
     <div class="pick" id="pickBar"></div>
+    <div class="step"><b>4</b><h2>Run</h2></div>
+    <div class="read" id="read"></div>
     <ul class="warns" id="warns"></ul>
+    <div class="row"><button type="button" id="seeBtn" style="flex:1">See the cut path</button><button type="button" id="testBtn" style="flex:1">Test cut</button></div>
+    <div><label class="t" for="pname">Program name</label><input type="text" id="pname"></div>
     <div class="row">
       <button class="pri" type="button" id="shareBtn" style="flex:1">Email</button>
       <button type="button" id="saveBtn">Save</button>
@@ -220,21 +240,6 @@ ol.steps li::marker{font-weight:700;color:var(--acc)}
     <p class="note" id="dryNote"></p>
     <p class="note" id="owner">TDS Plasma © 2026 Mike Edwards. All rights reserved. Do not copy or share without permission.</p>
     <details><summary>G-code</summary><pre id="code"></pre></details>
-    <details><summary>Advanced</summary>
-      <div class="row" style="margin-top:8px">
-        <div style="flex:1"><label class="t" for="pierce">Pierce delay (s)</label><input type="number" id="pierce" inputmode="decimal" step="0.1" placeholder="from material"></div>
-      </div>
-      <div class="row" style="margin-top:8px">
-        <div style="flex:1"><label class="t" for="kerf">Kerf (<span class="lu">mm</span>)</label><input type="number" id="kerf" inputmode="decimal" step="any" value="1.1"></div>
-        <div style="flex:1"><label class="t" for="lead">Lead-in (<span class="lu">mm</span>)</label><input type="number" id="lead" inputmode="decimal" step="any" value="4"></div>
-      </div>
-      <div class="row" id="lmHeights" style="margin-top:8px" hidden>
-        <div style="flex:1"><label class="t" for="ph">Pierce height (<span class="lu">in</span>)</label><input type="number" id="ph" inputmode="decimal" step="any" placeholder="from material"></div>
-        <div style="flex:1"><label class="t" for="ch">Cut height (<span class="lu">in</span>)</label><input type="number" id="ch" inputmode="decimal" step="any" placeholder="from material"></div>
-        <div style="flex:1" id="sbBox"><label class="t" for="sb">Springback (in)</label><input type="number" id="sb" inputmode="decimal" step="any" placeholder="0.02"></div>
-      </div>
-      <div style="margin-top:8px"><label class="t" for="pname">Program name</label><input type="text" id="pname"></div>
-    </details>
   </aside>
 </main>
 <div class="sheet" id="shapeSheet" role="dialog" aria-modal="true" aria-labelledby="shapeT">
@@ -251,8 +256,8 @@ ol.steps li::marker{font-weight:700;color:var(--acc)}
   <div class="box">
     <div class="mtop"><h2 id="setupT">Table setup</h2><button class="pri" type="button" id="setupDone">Done</button></div>
     <p class="note" id="setupIntro"></p>
-    <div id="setupFields"></div>
-    <p class="note">Cut speeds, kerf, lead-in, heights and sheet size are on the main screen.</p>
+    <div class="fields" id="setupFields"></div>
+    <p class="note">The metal, cut settings and sheet size are on the main screen.</p>
     <div class="row"><button type="button" id="setupReset" style="flex:1">Back to starting settings</button></div>
   </div>
 </div>
@@ -370,7 +375,8 @@ function loadTable() {
   $('kerf').value = a.kerf || n1((tune.kerf || T0.kerf) / LU(), inUI() ? 4 : 3); $('lead').value = a.lead || (inUI() ? 0.16 : 4);
   for (const k of ['pierce', 'ph', 'ch', 'sb']) $(k).value = a[k] || '';
   for (const x of document.querySelectorAll('.lu')) x.textContent = inUI() ? 'in' : 'mm';
-  $('lmHeights').hidden = isTDS(); $('sbBox').hidden = !isLM();
+  $('ownBox').hidden = !isOther();
+  if (isOther()) drawFields('mainFields', 'mf_', PO.fieldsFor(SP()).filter(f => f.main));
   $('thcNote').textContent = isOther() ? `Leave it off unless the table has THC and it works in ${PO.PRESETS[table].soft}.` : 'Leave it off unless the table has THC and it is set up in FireControl. The touch-off probe works either way.';
   $('otherBox').hidden = !isOther();
   if (isOther()) { $('ctrl').value = table; $('ctrlNote').textContent = PO.PRESETS[table].note + ' Not run on a real table yet.'; }
@@ -401,26 +407,35 @@ $('ctrl').addEventListener('change', e => setTable(e.target.value));
 const fUnit = f => (f.t === 'sec' ? 's' : f.t === 'len' ? (inUI() ? 'in' : 'mm') : inUI() ? 'in/min' : 'mm/min');
 const fShow = (f, v) => (f.t === 'sec' ? n1(v, 3) : f.t === 'len' ? n1(v / LU(), inUI() ? 4 : 3) : n1(v / LU(), 1));
 function drawSetup() {
-  const P = SP(), d = PO.PRESETS[table]; let g = '';
+  const P = SP(), d = PO.PRESETS[table];
   $('setupT').textContent = d.label + ' table setup';
   $('setupIntro').textContent = d.note + ' Saved on this phone.';
-  const was = Object.fromEntries([...$('setupFields').querySelectorAll('details')].map(x => [x.dataset.g, x.open])), fresh = $('setupFields').dataset.t !== table;
-  $('setupFields').dataset.t = table;
-  $('setupFields').innerHTML = PO.fieldsFor(P).map(f => {
-    const id = 'su_' + f.k, v = P[f.k], open = fresh || !(f.g in was) ? !g : was[f.g];      // the first section starts open
-    const head = f.g !== g ? `${g ? '</details>' : ''}<details data-g="${esc(f.g)}"${open ? ' open' : ''}><summary>${esc(g = f.g)}</summary>` : '';
-    const opt = (k, t, on) => `<option value="${k}"${on ? ' selected' : ''}>${esc(t)}</option>`;
-    const box = f.t === 'pick' ? `<select id="${id}" data-k="${f.k}">${Object.entries(f.pick).filter(([k]) => !f.allow || f.allow[table].includes(k)).map(([k, t]) => opt(k, t, k === v)).join('')}</select>`
-      : f.t === 'yes' ? `<select id="${id}" data-k="${f.k}">${opt('1', 'Yes', v)}${opt('', 'No', !v)}</select>`
-      : f.t === 'lines' ? `<textarea id="${id}" data-k="${f.k}" spellcheck="false" autocapitalize="characters">${esc(v)}</textarea>`
-      : f.t === 'code' ? `<input type="text" class="code" id="${id}" data-k="${f.k}" value="${esc(v)}" spellcheck="false" autocapitalize="characters" autocomplete="off">`
-      : `<div class="unit${f.t === 'speed' ? ' wideu' : ''}"><input type="number" id="${id}" data-k="${f.k}" inputmode="${f.neg ? 'text' : 'decimal'}" step="any" value="${fShow(f, v)}"><span>${fUnit(f)}</span></div>`;
-    const guess = f.k === 'offset' && typeof setupSaved.offset !== 'number' ? `<p class="note" style="color:var(--bad)">This is our guess. Measure yours and type it in, even if it is the same.</p>` : '';
-    return `${head}<div><label class="t" for="${id}">${esc(f.label)}</label>${box}${guess}${f.hint ? `<p class="note">${esc(f.hint)}</p>` : ''}</div>`;
-  }).join('') + '</details>';
+  drawFields('setupFields', 'su_', PO.fieldsFor(P));
+}
+// The same settings show on the main screen (the ones marked main) and, all of them, in the setup sheet.
+// When the list is the same as before, only the values change, so the box you tapped next keeps its place.
+function drawFields(box, pre, list) {
+  const P = SP(), sig = [table, P.units, ...list.map(f => f.k)].join(), guess = typeof setupSaved.offset !== 'number', all = pre === 'su_'; let g = '';
+  const val = f => (['len', 'speed', 'sec'].includes(f.t) ? fShow(f, P[f.k]) : f.t === 'yes' ? (P[f.k] ? '1' : '') : P[f.k]);
+  if ($(box).dataset.sig !== sig) {
+    $(box).dataset.sig = sig;
+    $(box).innerHTML = list.map(f => {
+      const id = pre + f.k, head = all && f.g !== g ? `<h3>${esc(g = f.g)}</h3>` : '', half = !f.hint && ['len', 'speed', 'sec'].includes(f.t);
+      const opt = (k, t) => `<option value="${k}">${esc(t)}</option>`;
+      const ctl = f.t === 'pick' ? `<select id="${id}" data-k="${f.k}">${Object.entries(f.pick).filter(([k]) => !f.allow || f.allow[table].includes(k)).map(([k, t]) => opt(k, t)).join('')}</select>`
+        : f.t === 'yes' ? `<select id="${id}" data-k="${f.k}">${opt('1', 'Yes')}${opt('', 'No')}</select>`
+        : f.t === 'lines' ? `<textarea id="${id}" data-k="${f.k}" spellcheck="false" autocapitalize="characters"></textarea>`
+        : f.t === 'code' ? `<input type="text" class="code" id="${id}" data-k="${f.k}" spellcheck="false" autocapitalize="characters" autocomplete="off">`
+        : `<div class="unit${f.t === 'speed' ? ' wideu' : ''}"><input type="number" id="${id}" data-k="${f.k}" inputmode="${f.neg ? 'text' : 'decimal'}" step="any"><span>${fUnit(f)}</span></div>`;
+      const g0 = f.k === 'offset' ? `<p class="note guess" style="color:var(--bad)">This is our guess. Measure yours and type it in, even if it is the same.</p>` : '';
+      return `${head}<div${half && !all ? ' class="half"' : ''}><label class="t" for="${id}">${esc(f.label)}</label>${ctl}${g0}${f.hint ? `<p class="note">${esc(f.hint)}</p>` : ''}</div>`;
+    }).join('');
+  }
+  for (const f of list) $(pre + f.k).value = val(f);
+  for (const x of $(box).querySelectorAll('.guess')) x.hidden = !guess;
 }
 function saveSetup(k, v) { if (v === undefined) delete setupSaved[k]; else setupSaved[k] = v; store('setup', JSON.stringify(setupSaved)); }
-$('setupFields').addEventListener('change', e => {
+for (const box of ['setupFields', 'mainFields']) $(box).addEventListener('change', e => {
   const k = e.target.dataset.k, f = PO.FIELDS.find(x => x.k === k); if (!f) return;
   const raw = e.target.value, was = inUI();
   if (['len', 'speed', 'sec'].includes(f.t)) {
@@ -433,9 +448,7 @@ $('setupFields').addEventListener('change', e => {
     store('adv', JSON.stringify(a));
     const fd = recallObj('feed'); if (!fd.on) { delete fd.u; delete fd.v; store('feed', JSON.stringify(fd)); }
   }
-  const top = document.querySelector('#setupSheet .box').scrollTop;
   loadTable(); drawSetup(); run();
-  document.querySelector('#setupSheet .box').scrollTop = top;
 });
 const closeSetup = () => { if (document.activeElement) document.activeElement.blur(); $('setupSheet').classList.remove('on'); };
 $('setupBtn').addEventListener('click', () => { drawSetup(); $('setupSheet').classList.add('on'); document.querySelector('#setupSheet .box').scrollTop = 0; });
@@ -512,6 +525,8 @@ function opts(extra) {
     copies: nestNum('copies', 1), gap: nestNum('nestGap', 0.25, true) * 25.4, sheetW: nestNum('sheetW', E.TABLES[table].w / 25.4) * 25.4, extras: st.extras || [], feed: feedMM() || t.feed, pierce: num('pierce') || t.pierce, kerf: num('kerf') ? num('kerf') * LU() : E.TABLES[table].kerf, lead: num('lead') ? num('lead') * LU() : 4,
     name: $('pname').value.trim() || baseName(st.file), drawing: st.file }, extra || {});
 }
+const toPicture = () => $('view').scrollIntoView({ behavior: 'smooth', block: 'start' });
+$('seeBtn').addEventListener('click', toPicture);
 function run() {
   $('msg').textContent = ''; $('msg').classList.remove('err');
   const gm = st.kind === 'gcode', cur = gm ? gmat : mat;
@@ -519,7 +534,11 @@ function run() {
   for (const b of $('mats').children) b.setAttribute('aria-pressed', b.dataset.m === cur);
   const M = mset(cur);
   $('thcBox').hidden = !hasTHC() || zOff || gm;
-  $('zBox').hidden = autoZ(); $('lmHeights').hidden = isTDS() || !sent().heights;
+  $('zBox').hidden = autoZ(); $('feedBox').hidden = !sent().feed; $('pierceBox').hidden = !sent().pierce;
+  for (const x of document.querySelectorAll('.hts')) x.hidden = isTDS() || !sent().heights || (x.id === 'sbBox' && !isLM());
+  $('pierce').placeholder = M ? n1(M.pierce) : 'as in file';
+  for (const k of ['ph', 'ch']) $(k).placeholder = M ? n1(M[k] / LU(), 3) : 'as in file';
+  $('numNote').hidden = !sent().pierce && !sent().heights; $('numReset').hidden = !(feedCustom || $('pierce').value || $('ph').value || $('ch').value);
   for (const b of $('thcSeg').children) b.setAttribute('aria-pressed', (b.dataset.h === 'on') === thc);
   $('nestBox').hidden = gm;
   for (const b of $('feedSeg').children) b.setAttribute('aria-pressed', (b.dataset.f === 'custom') === feedCustom);
@@ -598,7 +617,9 @@ function run() {
   const total = st.parts ? st.parts.length : 0;
   $('pickBar').innerHTML = st.keep.length
     ? `<b>Cutting ${st.keep.length} of ${total} parts</b><button type="button" id="showAll">Show all</button><span class="note">Tap parts to add or remove. The cut file is re-zeroed to these parts.</span>`
-    : total > 1 ? `<span class="note">Tap a part in the preview to cut just that part.</span>` : '';
+    : total > 1 ? `<b>Cutting all ${total} parts</b><span class="note">To cut only some, tap them in the picture.</span>` : '';
+  if (total > 1) $('pickBar').insertAdjacentHTML('beforeend', '<button type="button" id="goPick">Pick parts</button>');
+  if ($('goPick')) $('goPick').onclick = toPicture;
   if ($('showAll')) $('showAll').onclick = () => { st.keep = []; run(); };
   const hasOpen = r.skipped.length > 0;
   $('gapBox').classList.toggle('on', hasOpen || st.closeGaps > 0);
@@ -755,10 +776,12 @@ $('rotDeg').addEventListener('change', e => { const v = parseFloat(e.target.valu
 $('resetT').addEventListener('click', () => { st.scale = 1; st.rotate = 0; run(); });
 $('units').addEventListener('change', e => { st.units = e.target.value; run(); });
 $('gapBtn').addEventListener('click', () => { st.closeGaps = st.closeGaps ? 0 : Math.max(0, parseFloat($('gapIn').value) || 0); run(); });
-for (const id of ['pierce', 'kerf', 'lead', 'ph', 'ch', 'sb', 'pname']) $(id).addEventListener('change', () => {
+for (const id of ['pierce', 'kerf', 'lead', 'ph', 'ch', 'sb', 'pname']) $(id).addEventListener('change', () => { saveAdv(); run(); });
+function saveAdv() {
   if (!isTDS()) store('adv', JSON.stringify(Object.fromEntries(['pierce', 'kerf', 'lead', 'ph', 'ch', 'sb'].map(k => [k, $(k).value]))));
-  run();
-});
+}
+
+$('numReset').addEventListener('click', () => { feedCustom = false; saveFeed(); for (const k of ['pierce', 'ph', 'ch']) $(k).value = ''; saveAdv(); run(); });
 
 // ---------- output
 // Langmuir files get their own name ending so the two tables' files can't be mixed up; FireControl opens .nc

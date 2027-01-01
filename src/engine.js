@@ -481,7 +481,7 @@
     if (lm) {
       const lw = o.sheetW || TB.w, lh = o.sheetH || TB.h;
       if (W > lw + 0.01 || H > lh + 0.01) warn.push(`Layout is ${fx(W / 25.4, 1)} x ${fx(H / 25.4, 1)} in - bigger than the ${+fx(lw / 25.4, 2)} x ${+fx(lh / 25.4, 2)} in sheet size set under Nesting.`);
-      if (o.z !== false && M.ch >= M.ph) warn.push('Cut height should be lower than pierce height. Check the numbers under Advanced.');
+      if (o.z !== false && M.ch >= M.ph) warn.push('Cut height should be lower than pierce height. Check the heights in step 2.');
     } else if (W > TABLE_MM || H > TABLE_MM) warn.push(`Layout is ${fx(W / 25.4, 1)} x ${fx(H / 25.4, 1)} in - bigger than the 60 x 60 table. Nest long parts at 45 deg.`);
     const sh = q => [q[0] + ox, q[1] + oy];
     const fm = v => (Math.abs(v) >= 5e-4 ? fx(v, 3).replace(/0+$/, '').replace(/\.$/, '') : '0');
