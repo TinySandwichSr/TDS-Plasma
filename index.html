@@ -76,6 +76,7 @@ input[type=file]{display:none}
 .sheet{position:fixed;inset:0;background:#0009;display:none;align-items:flex-end;justify-content:center;z-index:10}
 .sheet.on{display:flex}
 .sheet .box{background:var(--panel);color:var(--ink);width:min(520px,100%);border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contain}
+.sheet .box>*{flex-shrink:0}
 .sheet h2{margin:0;font-size:26px}
 .who{display:flex;flex-wrap:wrap;gap:8px}
 .who label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:var(--bg);font-weight:600;cursor:pointer}
