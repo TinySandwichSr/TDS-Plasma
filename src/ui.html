@@ -58,6 +58,8 @@ input[type=number],input[type=text],input[type=url],select{min-height:44px;borde
 .warns li.bad{border-color:var(--bad)}.warns li.good{border-color:var(--ok)}
 .pick{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}.pick:empty{display:none}
 .pick b{font-size:16px}
+.seg+.note,.row+.note{margin-top:8px}
+@media(max-width:460px){header{flex-wrap:wrap}header h1{flex:1}header .file{order:3;flex:0 0 100%;margin-top:-6px}}
 .gaps{display:none;padding:10px;border:1px dashed #3a8fd9;border-radius:10px}
 .gaps.on{display:block}
 details pre{max-height:260px;overflow:auto;font-size:12px;background:var(--bg);padding:8px;border-radius:8px;margin:8px 0 0}
@@ -67,12 +69,15 @@ details pre{max-height:260px;overflow:auto;font-size:12px;background:var(--bg);p
 input[type=file]{display:none}
 .sheet{position:fixed;inset:0;background:#0009;display:none;align-items:flex-end;justify-content:center;z-index:10}
 .sheet.on{display:flex}
-.sheet .box{background:var(--panel);color:var(--ink);width:min(520px,100%);border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;max-height:90vh;overflow:auto}
+.sheet .box{background:var(--panel);color:var(--ink);width:min(520px,100%);border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contain}
 .sheet h2{margin:0;font-size:26px}
 .who{display:flex;flex-wrap:wrap;gap:8px}
 .who label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:var(--bg);font-weight:600;cursor:pointer}
 .who input{width:20px;height:20px;accent-color:var(--acc)}
 .linkish{background:none;border:0;color:var(--acc);padding:0;min-height:44px;font-weight:600;align-self:flex-start}
+summary{min-height:44px;padding:10px 0;cursor:pointer}
+.mtop{position:sticky;top:-18px;z-index:1;display:flex;align-items:center;gap:12px;margin:-18px -16px 0;padding:14px 16px 10px;background:var(--panel);border-radius:16px 16px 0 0;border-bottom:1px solid var(--line)}.mtop h2{flex:1}
+body.lock{overflow:hidden}
 ol.steps{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px}
 ol.steps li::marker{font-weight:700;color:var(--acc)}
 .sheet h3{margin:6px 0 0;font:700 20px/1.1 'Barlow Condensed',Barlow,sans-serif}
@@ -229,7 +234,7 @@ ol.steps li::marker{font-weight:700;color:var(--acc)}
 </div>
 <div class="sheet" id="testSheet" role="dialog" aria-modal="true" aria-labelledby="testT">
   <div class="box">
-    <h2 id="testT">Test cut</h2>
+    <div class="mtop"><h2 id="testT">Test cut</h2><button type="button" id="testClose">Close</button></div>
     <p class="note" id="testIntro"></p>
     <h3>1. Pick the metal</h3>
     <div class="seg" id="testMats" role="group" aria-label="Metal for the test cut"></div>
@@ -243,7 +248,7 @@ ol.steps li::marker{font-weight:700;color:var(--acc)}
     <h3>4. How did it cut?</h3>
     <div class="picks" id="testPicks"></div>
     <div class="fix" id="testFix" role="status"></div>
-    <div class="row"><button type="button" id="testClose" style="flex:1">Close</button><button type="button" id="testReset">Back to starting settings</button></div>
+    <div class="row"><button type="button" id="testReset" style="flex:1">Back to starting settings</button></div>
   </div>
 </div>
 <div id="how" role="dialog" aria-modal="true" aria-labelledby="howT">
@@ -674,7 +679,7 @@ async function saveFile() {
     if (dl) { await dl.save({ filename: name, data: outText() }); say(`Saved ${name}.`); return; }
     if (inFrame) throw new Error('blocked');
     download(name, outText());
-    say(`Saved ${name} to your Downloads (on iPhone: the Files app, Downloads). Attach it to an email from there, or use Email / share.`);
+    say(`Saved ${name} to your Downloads (on iPhone: the Files app, Downloads). Attach it to an email from there${$('shareBtn').hidden ? '' : ', or use Email / share'}.`);
   } catch (err) {
     if (err && err.name === 'AbortError') return;
     say(inFrame ? `Saving isn't allowed in this view. Open the app at ${APP_URL} and save from there, or use Copy.` : 'Save did not work on this phone. Use Email / share instead.', true);
@@ -683,7 +688,7 @@ async function saveFile() {
 // ---------- Email: the app posts the G-code to Mike's Google Apps Script, which emails it as an attachment
 const MK = 'tds.mail';
 let mail = {}; try { mail = JSON.parse(localStorage.getItem(MK) || '{}') || {}; } catch (e) { mail = {}; }
-const saveMail = () => { try { localStorage.setItem(MK, JSON.stringify(mail)); } catch (e) {} };
+const saveMail = () => { try { localStorage.setItem(MK, JSON.stringify(mail)); } catch (e) {} mailBtns(); };
 const mMsg = (t, bad) => { $('mMsg').textContent = t; $('mMsg').classList.toggle('err', !!bad); };
 function sheetView() {
   const ready = !!(mail.url && mail.pin && mail.people);
@@ -695,6 +700,8 @@ function sheetView() {
   $('mOther').value = mail.other || '';
   $('mFile').textContent = st.res ? `${fileOut()} · ${n1(st.res.partW / 25.4)} × ${n1(st.res.partH / 25.4)} in · ${st.res.material.label}` : '';
 }
+const mailBtns = () => { const off = window.TDS_BETA && !(mail.url && mail.pin); $('shareBtn').hidden = $('testMail').hidden = off; $('saveBtn').classList.toggle('pri', off); $('saveBtn').style.flex = off ? '1' : ''; };
+mailBtns();
 function openSheet() { mMsg(''); sheetView(); $('sheet').classList.add('on'); }
 function closeSheet() { $('sheet').classList.remove('on'); }
 $('shareBtn').addEventListener('click', () => { if (st.res) openSheet(); });
@@ -844,12 +851,27 @@ const clipIO = new IntersectionObserver(es => es.forEach(async x => {
 }), { threshold: 0.5 });
 function openHow(id) {
   $('howBody').innerHTML = TDSHowTo.page(table).map(g => `<h3>${esc(g.h)}</h3><div class="clips">` + g.clips.map(c =>
-    `<div class="clip" id="clip-${c.c}"><video data-c="${c.c}" muted loop playsinline preload="none" aria-label="${esc(c.t)}"${calm ? ' controls' : ''}></video><h4>${esc(c.t)}</h4><ol>${c.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`).join('') + '</div>').join('');
+    `<div class="clip" id="clip-${c.c}"><video data-c="${c.c}" muted loop playsinline preload="none" aria-label="${esc(c.t)}"${calm ? ' controls' : ''}></video><h4>${esc(c.t)}</h4><ol>${c.steps.filter(x => !($('shareBtn').hidden && /tap Email/.test(x))).map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`).join('') + '</div>').join('');
   clipIO.disconnect(); $('how').classList.add('on'); $('how').scrollTop = 0;
   for (const v of $('howBody').querySelectorAll('video')) { v.muted = true; v.onclick = () => (v.paused ? v.play().catch(() => {}) : v.pause()); clipIO.observe(v); }
   if (id) { const el = $('clip-' + id); if (el) el.scrollIntoView(); }
 }
 const closeHow = () => { $('how').classList.remove('on'); for (const v of $('howBody').querySelectorAll('video')) v.pause(); };
+// The phone's Back button closes the open menu instead of leaving the app, and the page behind it stays put.
+{ const menus = [...document.querySelectorAll('.sheet'), $('how')], openNow = () => menus.filter(m => m.classList.contains('on'));
+  let depth = 0, going = false;
+  const sync = () => {
+    const n = openNow().length; document.body.classList.toggle('lock', n > 0);
+    if (going) return;
+    try { while (depth < n) { history.pushState({ menu: depth + 1 }, ''); depth++; }
+      if (depth > n) { const by = n - depth; depth = n; going = true; history.go(by); } } catch (e) { depth = n; going = false; }
+  };
+  window.addEventListener('popstate', () => {
+    if (going) { going = false; sync(); return; }
+    if (!depth) return;
+    depth--; const m = openNow().pop(); if (m === $('how')) closeHow(); else if (m) m.classList.remove('on');
+  });
+  const ob = new MutationObserver(sync); for (const m of menus) ob.observe(m, { attributes: true, attributeFilter: ['class'] }); }
 $('howBtn').addEventListener('click', () => openHow());
 $('howClose').addEventListener('click', closeHow);
 $('testHow').addEventListener('click', () => openHow('metal'));
