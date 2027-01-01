@@ -239,10 +239,12 @@
     if (feedOut && !feedChanged) warn.push('No cut feed (F on a G1 after torch on) was found to replace; the file\'s feeds were kept.');
     if (o.pierce && !pierceChanged) warn.push('No pierce delay (G4 P..) was found to replace.');
     if (o.scale !== 1) warn.push(`Scaled ${+(o.scale * 100).toFixed(2)}%: the kerf allowance already in this file was scaled too, so parts come out about ${Math.abs((o.scale - 1) * 0.55).toFixed(2)} mm per side ${o.scale > 1 ? 'big' : 'small'} (with a 1.1 mm kerf). Re-make it from the drawing if that matters.`);
-    if (o.scale !== 1 || o.rotate) out.splice(out.findIndex(l => l.trim()) + 1, 0, `(Edited by TDS Plasma app: scaled ${+(o.scale * 100).toFixed(2)}%, rotated ${+o.rotate.toFixed(2)} deg, re-zeroed)`);
+    if (o.scale !== 1 || o.rotate) out.splice(out.findIndex(l => l.trim()) + 1, 0, isFireControl(text)
+      ? `(Edited, scaled ${+(o.scale * 100).toFixed(2)} percent, rotated ${+o.rotate.toFixed(2)} deg)`
+      : `(Edited by TDS Plasma app: scaled ${+(o.scale * 100).toFixed(2)}%, rotated ${+o.rotate.toFixed(2)} deg, re-zeroed)`);
     if (feedChanged && isFireControl(text)) {     // FireControl reads the top cut speed from the last line
       const k = out.findIndex(l => /^\s*\(PS[\d.]+\)\s*$/i.test(l));
-      if (k >= 0) out[k] = `(PS${+feedOut.toFixed(1)})`;
+      if (k >= 0) out[k] = `(PS${Math.max(1, Math.round(feedOut))})`;
     }
     const gcode = out.join('\n').replace(/\n*$/, '\n');
     const sim = simulate(gcode);
