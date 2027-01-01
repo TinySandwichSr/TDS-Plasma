@@ -1,0 +1,2647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TDS Plasma TEST</title><script>window.TDS_BETA='tables';window.TDS_LS={getItem:k=>localStorage.getItem('tables.'+k),setItem:(k,v)=>localStorage.setItem('tables.'+k,v),removeItem:k=>localStorage.removeItem('tables.'+k)}</script><meta name="robots" content="noindex">
+<meta name="author" content="Mike Edwards">
+<meta name="copyright" content="© 2026 Mike Edwards. All rights reserved.">
+<meta name="claude:search" content="A phone and tablet tool that turns a DXF, SVG or flat-part STL into plasma table G-code, or edits an existing G-code program. Open a drawing, scale or rotate it, pick the material, and check a backplot preview of every pierce, cut and rapid before saving the cut file. Works like a pocket CAM post-processor for a GRBL plasma table.">
+<meta name="theme-color" content="#1b2226">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TDS Plasma TEST">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<style>
+/* VOICE: shop-floor tool, direct, no fluff, big touch targets for gloved thumbs.
+   IDEA: the plasma table bed seen from above: slatted steel, torch path glowing on the sheet.
+   PICTURE: the live backplot of the part on the sheet, filling the top of the screen.
+   COLOUR and TYPE: sheet-steel grey ground, charcoal bed, cut-red path, arc-violet accent; Barlow / Barlow Condensed.
+   LAYOUT: phone stacks preview, readout, controls; tablet puts controls beside a big preview. */
+@import url('https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap');
+:root{color-scheme:light dark;
+--bg:light-dark(#e7eae8,#12171a);--panel:light-dark(#f7f8f7,#1b2226);--ink:light-dark(#151b1e,#e6ebe9);--mute:light-dark(#5b666b,#97a3a8);
+--line:light-dark(#cfd5d3,#2c363b);--bed:#1b2226;--sheet:#3a454b;--cut:#ff4a2b;--rapid:#5fd3e6;--acc:light-dark(#5a3df0,#9c8bff);--warn:light-dark(#9a5a00,#ffb547);--bad:light-dark(#b3261e,#ff7a70);--ok:light-dark(#1d7a46,#5fd08f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:'Barlow Condensed',Barlow,sans-serif;font-weight:700;line-height:1.05}
+header{display:flex;align-items:center;gap:12px;padding:12px max(3vw,14px);background:var(--bed);color:#e6ebe9}
+header h1{margin:0;font-size:26px;letter-spacing:.01em}
+header .file{flex:1;color:#97a3a8;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:0;min-height:calc(100vh - 56px)}
+.view{position:relative;background:var(--bed);min-height:52vh}
+.view canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.legend{position:absolute;left:12px;bottom:10px;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:#c5ced1;pointer-events:none}
+.legend i{display:inline-block;width:16px;height:0;border-top:3px solid;vertical-align:middle;margin-right:6px}
+.drop{position:absolute;inset:0;display:none;place-items:center;background:#5a3df0cc;color:#fff;font-size:24px;font-weight:600}
+.view.dragging .drop{display:grid}
+.side{background:var(--panel);border-left:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:16px;overflow:auto}
+.read{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.read .big{font-size:34px}
+.read small{display:block;color:var(--mute);font-size:13px}
+.read .wide{grid-column:1/-1}
+label.t{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+[hidden]{display:none!important}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.hdr{background:#2c363b;border-color:#3a454b;color:#e6ebe9}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.seg button{padding:0 6px;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.seg button .u{display:block;font-size:11px;font-weight:500;opacity:.75;line-height:1}
+input[type=number],input[type=text],input[type=url],select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;width:100%}
+.unit{position:relative;flex:1}.unit span{position:absolute;right:10px;top:12px;color:var(--mute);font-size:14px;pointer-events:none}
+.unit input{padding-right:34px}
+.warns{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.warns li{border-left:4px solid var(--warn);padding:6px 10px;background:var(--bg);border-radius:0 8px 8px 0;font-size:14px}
+.warns li.bad{border-color:var(--bad)}.warns li.good{border-color:var(--ok)}
+.pick{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}.pick:empty{display:none}
+.pick b{font-size:16px}
+.gaps{display:none;padding:10px;border:1px dashed #3a8fd9;border-radius:10px}
+.gaps.on{display:block}
+details pre{max-height:260px;overflow:auto;font-size:12px;background:var(--bg);padding:8px;border-radius:8px;margin:8px 0 0}
+.note{font-size:13px;color:var(--mute);margin:0}
+.msg{min-height:1.2em;font-size:14px;color:var(--ok)}
+.err{color:var(--bad)}
+input[type=file]{display:none}
+.sheet{position:fixed;inset:0;background:#0009;display:none;align-items:flex-end;justify-content:center;z-index:10}
+.sheet.on{display:flex}
+.sheet .box{background:var(--panel);color:var(--ink);width:min(520px,100%);border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;max-height:90vh;overflow:auto}
+.sheet h2{margin:0;font-size:26px}
+.who{display:flex;flex-wrap:wrap;gap:8px}
+.who label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:var(--bg);font-weight:600;cursor:pointer}
+.who input{width:20px;height:20px;accent-color:var(--acc)}
+.linkish{background:none;border:0;color:var(--acc);padding:0;min-height:44px;font-weight:600;align-self:flex-start}
+#setupFields{display:flex;flex-direction:column;gap:14px}
+#setupFields textarea{width:100%;min-height:84px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;color:inherit;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px}
+#setupFields input.code{font-family:ui-monospace,Menlo,Consolas,monospace}
+#setupFields .note{margin-top:4px}
+.unit.wideu input{padding-right:66px}
+ol.steps{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px}
+ol.steps li::marker{font-weight:700;color:var(--acc)}
+.sheet h3{margin:6px 0 0;font:700 20px/1.1 'Barlow Condensed',Barlow,sans-serif}
+.picks{display:grid;gap:8px}.picks button{text-align:left;padding:10px 14px;line-height:1.25}
+.picks button small{display:block;font-weight:500;color:var(--mute)}
+.picks button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.fix{border-left:4px solid var(--acc);background:var(--bg);border-radius:0 10px 10px 0;padding:10px 12px;display:flex;flex-direction:column;gap:10px}.fix:empty{display:none}
+.fix p,.fix ul{margin:0}.fix ul{padding-left:20px}
+#how{position:fixed;inset:0;z-index:11;background:var(--panel);overflow:auto;display:none}#how.on{display:block}
+#how .top{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:12px;padding:10px max(3vw,14px);background:var(--bed);color:#e6ebe9}
+#how .top h2{margin:0;flex:1;font-size:26px}
+#howBody{max-width:1040px;margin:0 auto;padding:16px max(3vw,14px) 48px}
+#howBody h3{font:700 28px/1.1 'Barlow Condensed',Barlow,sans-serif;margin:28px 0 12px}#howBody h3:first-child{margin-top:4px}
+.clips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:22px 20px}
+.clip h4{margin:10px 0 6px;font-size:18px;line-height:1.25}
+.clip video{display:block;width:100%;aspect-ratio:4/3;border-radius:10px;background:var(--bed);cursor:pointer}
+.clip ol{margin:0;padding-left:22px}.clip li{margin:3px 0}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}.side{border-left:0}.view{min-height:56vh}}
+</style>
+</head>
+<body>
+<header><h1>TDS Plasma TEST</h1><span class="file" id="fileName">Gear (sample)</span>
+<button type="button" id="shapesBtn" class="hdr">Shapes</button><button class="pri" id="openBtn" type="button">Open file</button><input type="file" id="fileIn" accept=".dxf,.svg,.stl,.gcode,.nc,.tap,.ngc,.gm,.fgc,.txt,.DXF,.SVG,.STL,.NC,.GCODE,.TAP,application/dxf,image/vnd.dxf,image/svg+xml,model/stl,application/sla,*/*"></header>
+<main>
+  <section class="view" id="view" aria-label="Backplot preview">
+    <canvas id="cv"></canvas>
+    <div class="legend"><span><i style="border-color:var(--cut)"></i>Cut</span><span><i style="border-color:var(--rapid);border-top-style:dotted"></i>Rapid</span><span><i style="border-color:#3a8fd9;border-top-style:dashed"></i>Skipped (open)</span><span>✕ Pierce</span><span style="color:#5fd08f">● Zero</span></div>
+    <div class="drop">Drop a DXF, SVG, STL or G-code file here</div>
+  </section>
+  <aside class="side">
+    <div>
+      <label class="t">Table</label>
+      <div class="seg" id="tableSeg" role="group" aria-label="Table">
+        <button type="button" data-t="tds">TDS table<span class="u">OpenBuilds</span></button>
+        <button type="button" data-t="langmuir">Langmuir<span class="u">FireControl</span></button>
+        <button type="button" data-t="other">Other<span class="u">pick yours</span></button>
+      </div>
+      <div id="otherBox" hidden>
+        <label class="t" for="ctrl" style="margin-top:12px">Control software</label>
+        <select id="ctrl"></select>
+        <div class="row" style="margin-top:8px"><button type="button" id="setupBtn" style="flex:1">Table setup</button></div>
+        <p class="note" id="ctrlNote" style="margin-top:8px"></p>
+      </div>
+    </div>
+    <div class="row">
+      <button type="button" id="testBtn" style="flex:1">Test cut</button>
+      <button type="button" id="howBtn" style="flex:1">How to</button>
+    </div>
+    <div class="read" id="read"></div>
+    <div>
+      <label class="t">Material</label>
+      <div class="seg" id="mats" role="group" aria-label="Material"></div>
+      <p class="note" id="matNote"></p>
+    </div>
+    <div>
+      <label class="t">Feed rate</label>
+      <div class="seg" id="feedSeg" role="group" aria-label="Feed rate" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <button type="button" data-f="mat">Material<span class="u" id="feedMatU"></span></button>
+        <button type="button" data-f="custom">Custom<span class="u">type your own</span></button>
+      </div>
+      <div class="row" id="feedRow" style="margin-top:8px" hidden>
+        <div class="unit" style="flex:2"><input type="number" id="feed" inputmode="decimal" min="1" step="any" aria-label="Custom feed rate"></div>
+        <select id="feedUnit" style="flex:1" aria-label="Feed units"><option value="mm">mm/min</option><option value="in">in/min</option></select>
+      </div>
+      <p class="note" id="feedNote" hidden></p>
+    </div>
+    <div id="zBox">
+      <label class="t">Z motion</label>
+      <div class="seg" id="zSeg" role="group" aria-label="Z motion" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <button type="button" data-z="on">Z on<span class="u">probe + heights</span></button>
+        <button type="button" data-z="off">Z off<span class="u">torch on/off only</span></button>
+      </div>
+    </div>
+    <div id="thcBox" hidden>
+      <label class="t">Torch height control (THC)</label>
+      <div class="seg" id="thcSeg" role="group" aria-label="Torch height control" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <button type="button" data-h="on">THC on<span class="u">follows the sheet</span></button>
+        <button type="button" data-h="off">THC off<span class="u">fixed cut height</span></button>
+      </div>
+      <p class="note" id="thcNote">Leave it off unless the table has THC and it is set up in FireControl. The touch-off probe works either way.</p>
+    </div>
+    <div>
+      <label class="t" for="scalePct">Scale</label>
+      <div class="row">
+        <div class="unit"><input type="number" id="scalePct" inputmode="decimal" min="1" step="any" value="100"><span>%</span></div>
+        <div class="unit"><input type="number" id="widthIn" inputmode="decimal" step="any" aria-label="Part width in inches"><span>in W</span></div>
+        <div class="unit"><input type="number" id="heightIn" inputmode="decimal" step="any" aria-label="Part height in inches"><span>in H</span></div>
+      </div>
+    </div>
+    <div>
+      <label class="t" for="rotDeg">Rotate</label>
+      <div class="row">
+        <button type="button" id="rotL" aria-label="Rotate 90 degrees left">⟲ 90°</button>
+        <button type="button" id="rotR" aria-label="Rotate 90 degrees right">⟳ 90°</button>
+        <div class="unit"><input type="number" id="rotDeg" inputmode="decimal" step="any" value="0"><span>°</span></div>
+        <button type="button" id="resetT">Reset</button>
+      </div>
+    </div>
+    <div id="nestBox">
+      <label class="t" for="copies">Nesting (copies)</label>
+      <div class="row">
+        <div class="unit"><input type="number" id="copies" inputmode="numeric" min="1" max="500" step="1" value="1"><span>qty</span></div>
+        <div class="unit"><input type="number" id="nestGap" inputmode="decimal" min="0" step="0.05" value="0.25" aria-label="Gap between copies in inches"><span>in gap</span></div>
+        <button type="button" id="fillBtn">Fill sheet</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <div class="unit"><input type="number" id="sheetW" inputmode="decimal" min="1" step="any" value="60" aria-label="Sheet width in inches"><span>in W</span></div>
+        <div class="unit"><input type="number" id="sheetH" inputmode="decimal" min="1" step="any" value="60" aria-label="Sheet height in inches"><span>in H</span></div>
+      </div>
+      <div id="extraList"></div>
+      <div class="row" style="margin-top:8px"><button type="button" id="addParts" style="flex:1">+ Add other parts to nest</button></div>
+      <input type="file" id="partFiles" accept=".dxf,.svg,.stl,image/svg+xml" multiple hidden>
+      <p class="note" id="nestNote">Qty is for the part above. Add other part files to cut them on the same sheet, each with its own qty. Parts are laid out in rows across the sheet width, tallest first. Gap is between the drawn outlines.</p>
+    </div>
+    <div>
+      <label class="t" for="units">Drawing units</label>
+      <select id="units"><option value="auto">Auto (from the file)</option><option value="in">Inches</option><option value="mm">Millimetres</option></select>
+    </div>
+    <div class="gaps" id="gapBox">
+      <label class="t" for="gapIn">Close small gaps</label>
+      <p class="note">Some shapes don't close. They're skipped and shown in blue. Only close them if they're meant to be closed.</p>
+      <div class="row" style="margin-top:8px"><div class="unit"><input type="number" id="gapIn" inputmode="decimal" step="0.01" min="0" value="0"><span>in</span></div><button type="button" id="gapBtn">Close gaps</button></div>
+    </div>
+    <div class="pick" id="pickBar"></div>
+    <ul class="warns" id="warns"></ul>
+    <div class="row">
+      <button class="pri" type="button" id="shareBtn" style="flex:1">Email</button>
+      <button type="button" id="saveBtn">Save</button>
+      <button type="button" id="copyBtn">Copy</button>
+    </div>
+    <div class="msg" id="msg" role="status"></div>
+    <p class="note" id="dryNote"></p>
+    <p class="note" id="owner">TDS Plasma © 2026 Mike Edwards. All rights reserved. Do not copy or share without permission.</p>
+    <details><summary>G-code</summary><pre id="code"></pre></details>
+    <details><summary>Advanced</summary>
+      <div class="row" style="margin-top:8px">
+        <div style="flex:1"><label class="t" for="pierce">Pierce delay (s)</label><input type="number" id="pierce" inputmode="decimal" step="0.1" placeholder="from material"></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <div style="flex:1"><label class="t" for="kerf">Kerf (<span class="lu">mm</span>)</label><input type="number" id="kerf" inputmode="decimal" step="any" value="1.1"></div>
+        <div style="flex:1"><label class="t" for="lead">Lead-in (<span class="lu">mm</span>)</label><input type="number" id="lead" inputmode="decimal" step="any" value="4"></div>
+      </div>
+      <div class="row" id="lmHeights" style="margin-top:8px" hidden>
+        <div style="flex:1"><label class="t" for="ph">Pierce height (<span class="lu">in</span>)</label><input type="number" id="ph" inputmode="decimal" step="any" placeholder="from material"></div>
+        <div style="flex:1"><label class="t" for="ch">Cut height (<span class="lu">in</span>)</label><input type="number" id="ch" inputmode="decimal" step="any" placeholder="from material"></div>
+        <div style="flex:1" id="sbBox"><label class="t" for="sb">Springback (in)</label><input type="number" id="sb" inputmode="decimal" step="any" placeholder="0.02"></div>
+      </div>
+      <div style="margin-top:8px"><label class="t" for="pname">Program name</label><input type="text" id="pname"></div>
+    </details>
+  </aside>
+</main>
+<div class="sheet" id="shapeSheet" role="dialog" aria-modal="true" aria-labelledby="shapeT">
+  <div class="box">
+    <h2 id="shapeT">Shapes</h2>
+    <div class="seg" id="shapeKinds" role="group" aria-label="Shape"></div>
+    <div id="shapeFields" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px"></div>
+    <p class="note">Sizes in inches. Set the center hole to 0 for none. After you pick it, you can still scale, rotate and choose the material.</p>
+    <div class="row"><button class="pri" type="button" id="shapeUse" style="flex:1">Use this shape</button><button type="button" id="shapeCancel">Cancel</button></div>
+    <div class="msg" id="shapeMsg" role="status"></div>
+  </div>
+</div>
+<div class="sheet" id="setupSheet" role="dialog" aria-modal="true" aria-labelledby="setupT">
+  <div class="box">
+    <h2 id="setupT">Table setup</h2>
+    <p class="note" id="setupIntro"></p>
+    <div id="setupFields"></div>
+    <p class="note">Cut speeds, kerf, lead-in, heights and sheet size are on the main screen.</p>
+    <div class="row"><button class="pri" type="button" id="setupDone" style="flex:1">Done</button><button type="button" id="setupReset">Back to starting settings</button></div>
+  </div>
+</div>
+<div class="sheet" id="testSheet" role="dialog" aria-modal="true" aria-labelledby="testT">
+  <div class="box">
+    <h2 id="testT">Test cut</h2>
+    <p class="note" id="testIntro"></p>
+    <h3>1. Pick the metal</h3>
+    <div class="seg" id="testMats" role="group" aria-label="Metal for the test cut"></div>
+    <p class="note" id="testSet"></p>
+    <h3>2. Get the file</h3>
+    <p class="note err" id="testWarn"></p>
+    <div class="row"><button class="pri" type="button" id="testSave" style="flex:1">Save test file</button><button type="button" id="testMail">Email it</button></div>
+    <div class="msg" id="testMsg" role="status"></div>
+    <h3>3. Run it</h3>
+    <ol class="steps" id="testSteps"></ol>
+    <button type="button" class="linkish" id="testHow">Show me with clips</button>
+    <h3>4. How did it cut?</h3>
+    <div class="picks" id="testPicks"></div>
+    <div class="fix" id="testFix" role="status"></div>
+    <div class="row"><button type="button" id="testClose" style="flex:1">Close</button><button type="button" id="testReset">Back to starting settings</button></div>
+  </div>
+</div>
+<div id="how" role="dialog" aria-modal="true" aria-labelledby="howT">
+  <div class="top"><h2 id="howT">How to</h2><button type="button" class="hdr" id="howClose">Close</button></div>
+  <div id="howBody"></div>
+</div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetT">
+  <div class="box">
+    <h2 id="sheetT">Email the G-code</h2>
+    <div id="setup">
+      <p class="note">One-time setup per phone. Sending needs the small sender script in your Google account (script.google.com). After you deploy it as a web app, Google shows a <b>Web app URL</b>. Paste that here, not an email address. You pick who to email on the next screen.</p>
+      <label class="t" for="mUrl" style="margin-top:8px">Sender script URL (Web app URL)</label><input type="url" id="mUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label class="t" for="mPin" style="margin-top:8px">PIN</label><input type="text" id="mPin" autocomplete="off">
+      <div class="row" style="margin-top:12px"><button class="pri" type="button" id="mConnect" style="flex:1">Connect</button><button type="button" class="mClose">Cancel</button></div>
+    </div>
+    <div id="send">
+      <div class="who" id="mWho"></div>
+      <label class="t" for="mOther">Another address (optional)</label><input type="text" id="mOther" inputmode="email" autocomplete="email" placeholder="name@example.com">
+      <p class="note" id="mFile"></p>
+      <div class="row"><button class="pri" type="button" id="mSend" style="flex:1">Send</button><button type="button" class="mClose">Cancel</button></div>
+      <button type="button" class="linkish" id="mReset">Change email setup</button>
+    </div>
+    <div class="msg" id="mMsg" role="status"></div>
+  </div>
+</div>
+<script>/* Copyright (c) 2026 Mike Edwards. All rights reserved. See LICENSE. */
+/* TDS plasma engine: DXF -> plasma G-code for the TDS Fab table (OpenBuilds GRBL / BlackBox,
+ * torch height probe). JavaScript port of the tds-plasma-gcode skill's dxf2plasma.py
+ * (its built-in DXF reader and miter offset). Runs in a browser or in Node, no dependencies.
+ *
+ * Added for the app: opts.scale and opts.rotate (degrees CCW), applied to the part before
+ * kerf, lead-ins and layout. With scale 1 and rotate 0 the output matches the Python script.
+ */
+(function (root) {
+  'use strict';
+  const PI = Math.PI;
+
+  // feed mm/min, pierce delay s, pierce height mm, cut height mm, confirmed on Mike's table?
+  const MATERIALS = {
+    '16ga':  { F: 2000, pierce: 1.8, ph: 2.5, ch: 1.2, ok: true,  label: '16 ga steel', note: "16 ga steel/galv (from Mike's Fusion posts)" },
+    '14ga':  { F: 1900, pierce: 1.8, ph: 2.5, ch: 1.2, ok: false, label: '14 ga steel', note: '14 ga steel' },
+    '1/8al': { F: 2000, pierce: 1.8, ph: 2.5, ch: 1.2, ok: true,  label: '1/8 aluminum', note: '1/8 aluminum (ANDELI 60 ALU 1/8 preset)' },
+    '1/8':   { F: 1600, pierce: 1.8, ph: 3.0, ch: 1.2, ok: false, label: '1/8 steel', note: '1/8 steel' },
+    '3/16':  { F: 1300, pierce: 1.8, ph: 3.5, ch: 1.5, ok: false, label: '3/16 steel', note: '3/16 steel' },
+    '1/4':   { F: 900,  pierce: 2.0, ph: 3.8, ch: 1.5, ok: false, label: '1/4 steel', note: '1/4 steel' },
+  };
+  const TABLE_MM = 60 * 25.4;
+
+  // Langmuir CrossFire (FireControl) with a PrimeWeld CUT60. Same material keys, but its own numbers, in inches:
+  // feed in/min, pierce delay s, pierce height, cut height, amps. Speeds and amps for 16 ga, 3/16 and 1/4 are
+  // PrimeWeld's published CUT60 chart; 14 ga, 12 ga and the 1/8s are read between chart rows. Pierce delays and heights are
+  // typical values from the Langmuir forum; FireControl's own fault message says never go under 0.5 s. NONE of it is confirmed on the actual table yet, so ok is false throughout.
+  const lmMat = (ipm, pierce, amps, label) => ({ F: ipm * 25.4, ipm, pierce, ph: 0.15 * 25.4, ch: 0.06 * 25.4, amps, ok: false, label, note: label });
+  const LM_MATERIALS = {
+    '16ga':  lmMat(110, 0.5, 30, '16 ga steel'),
+    '14ga':  lmMat(98, 0.5, 33, '14 ga steel'),
+    '12ga':  lmMat(91, 0.6, 36, '12 ga steel'),
+    '1/8al': lmMat(100, 0.7, 40, '1/8 aluminum'),
+    '1/8':   lmMat(88, 0.7, 39, '1/8 steel'),
+    '3/16':  lmMat(63, 0.8, 45, '3/16 steel'),
+    '1/4':   lmMat(47, 1.0, 45, '1/4 steel'),
+  };
+  const TABLES = {
+    tds: { label: 'TDS table', materials: MATERIALS, kerf: 1.1, margin: 1.0, w: TABLE_MM, h: TABLE_MM },
+    langmuir: { label: 'Langmuir', materials: LM_MATERIALS, kerf: 0.055 * 25.4, margin: 6.35, w: 48 * 25.4, h: 24 * 25.4 },
+  };
+
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  // Python str(float): 2.0 -> "2.0", 1.8 -> "1.8"
+  const pyf = v => (Number.isInteger(v) ? v.toFixed(1) : String(v));
+  // Python "%.Nf" (round half to even on exact ties)
+  function fx(v, n) {
+    let s = v.toFixed(n);
+    const scaled = Math.abs(v) * Math.pow(10, n);
+    const fl = Math.floor(scaled);
+    if (scaled - fl === 0.5 && fl % 2 === 0) {           // exact tie, toFixed rounded up
+      const t = (fl / Math.pow(10, n)) * Math.sign(v);
+      s = t.toFixed(n);
+    }
+    if (/^-0\.?0*$/.test(s)) s = s.slice(1);
+    return s;
+  }
+
+  // ---------------------------------------------------------------- DXF reading
+  function pairs(text) {
+    const lines = text.split(/\r\n|\r|\n/);
+    if (lines.length && lines[lines.length - 1] === '') lines.pop();   // like Python splitlines()
+    const out = [];
+    for (let i = 0; i + 1 < lines.length; i += 2) out.push([lines[i].trim(), lines[i + 1].trim()]);
+    return out;
+  }
+
+  function arcPts(cx, cy, r, a0, a1, tol) {
+    while (a1 <= a0) a1 += 2 * PI;
+    const sweep = a1 - a0;
+    let n = 2;
+    if (r > tol) {
+      const c = Math.max(-1, Math.min(1, 1 - tol / Math.max(r, 1e-9)));
+      n = Math.max(2, Math.ceil(sweep / (2 * Math.acos(c))) + 1);
+    }
+    const pts = [];
+    for (let k = 0; k < n; k++) {
+      const a = a0 + sweep * k / (n - 1);
+      pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+    }
+    return pts;
+  }
+
+  function bulgePts(p, q, b, tol) {
+    if (Math.abs(b) < 1e-9) return [p, q];
+    const th = 4 * Math.atan(b), c = dist(p, q), r = Math.abs(c / (2 * Math.sin(th / 2)));
+    const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2;
+    const d = Math.sqrt(Math.max(r * r - (c / 2) ** 2, 0));
+    const ux = (q[0] - p[0]) / c, uy = (q[1] - p[1]) / c;
+    const s = ((b > 0) === (Math.abs(th) < PI)) ? 1 : -1;
+    const cx = mx - uy * d * s, cy = my + ux * d * s;
+    const a0 = Math.atan2(p[1] - cy, p[0] - cx), a1 = Math.atan2(q[1] - cy, q[0] - cx);
+    let pts = b > 0 ? arcPts(cx, cy, r, a0, a1, tol) : arcPts(cx, cy, r, a1, a0, tol).reverse();
+    pts[0] = p; pts[pts.length - 1] = q;
+    return pts;
+  }
+
+  // Parse once into entities + blocks + units (the slow part), flatten later at any tolerance.
+  function parseDXF(text) {
+    const it = pairs(text);
+    const ents = [], blocks = {};
+    let section = null, units = 0, cur = null, curblk = null, poly = null;
+    const target = () => (curblk ? blocks[curblk] : ents);
+    for (let i = 0; i < it.length; i++) {
+      const [c, v] = it[i];
+      if (c === '9' && v === '$INSUNITS' && i + 1 < it.length) units = parseInt(it[i + 1][1], 10) || 0;
+      if (c === '2' && i && it[i - 1][0] === '0' && it[i - 1][1] === 'SECTION') section = v;
+      if (section !== 'ENTITIES' && section !== 'BLOCKS') continue;
+      if (c === '0') {
+        if (cur !== null && cur.t !== 'VERTEX' && cur.t !== 'SEQEND' &&
+            cur.t !== 'BLOCK' && cur.t !== 'ENDBLK' && cur.t !== 'POLYLINE') target().push(cur);
+        if (v === 'BLOCK') { cur = { t: 'BLOCK' }; continue; }
+        if (v === 'ENDBLK') { curblk = null; cur = { t: 'ENDBLK' }; continue; }
+        if (v === 'VERTEX' && poly !== null) { cur = { t: 'VERTEX' }; poly.v.push(cur); continue; }
+        if (v === 'SEQEND') { if (poly !== null) target().push(poly); poly = null; cur = { t: 'SEQEND' }; continue; }
+        cur = { t: v, v: [] };
+        if (v === 'POLYLINE') poly = cur;
+        continue;
+      }
+      if (cur === null) continue;
+      if (cur.t === 'BLOCK' && c === '2') { curblk = v; blocks[v] = []; continue; }
+      if (cur.t === 'LWPOLYLINE' && (c === '10' || c === '20' || c === '42')) {
+        if (c === '10') cur.v.push({ '10': v });
+        else if (cur.v.length) cur.v[cur.v.length - 1][c] = v;
+        continue;
+      }
+      if (cur.t === 'SPLINE' && ['10', '20', '11', '21', '40'].includes(c)) {
+        (cur['L' + c] = cur['L' + c] || []).push(parseFloat(v)); continue;
+      }
+      if (!(c in cur)) cur[c] = v;
+    }
+    return { ents, blocks, units };
+  }
+
+  function tfApply(tf, pts) {
+    if (!tf) return pts;
+    const [dx, dy, sx, sy, rot] = tf, cr = Math.cos(rot), sr = Math.sin(rot);
+    return pts.map(([x, y]) => [dx + (x * sx) * cr - (y * sy) * sr, dy + (x * sx) * sr + (y * sy) * cr]);
+  }
+
+  // B-spline evaluation (same result as scipy BSpline for non-rational splines)
+  function bsplineEval(kn, cps, deg, x) {
+    const nc = cps.length;
+    let k = deg;
+    while (k < nc - 1 && x >= kn[k + 1]) k++;
+    const d = [];
+    for (let j = 0; j <= deg; j++) d.push(cps[j + k - deg].slice());
+    for (let r = 1; r <= deg; r++) {
+      for (let j = deg; j >= r; j--) {
+        const den = kn[j + 1 + k - r] - kn[j + k - deg];
+        const al = den === 0 ? 0 : (x - kn[j + k - deg]) / den;
+        d[j] = [(1 - al) * d[j - 1][0] + al * d[j][0], (1 - al) * d[j - 1][1] + al * d[j][1]];
+      }
+    }
+    return d[deg];
+  }
+
+  function flatten(e, tol, blocks, tf, depth) {
+    depth = depth || 0;
+    const t = e.t, g = (k, dflt = 0) => (e[k] !== undefined ? parseFloat(e[k]) : dflt);
+    const ocs = g('230', 1.0) < 0;
+    let res = [];
+    if (t === 'LINE') {
+      res = [[[[g('10'), g('20')], [g('11'), g('21')]], false]];
+    } else if (t === 'CIRCLE') {
+      const p = arcPts(g('10'), g('20'), g('40'), 0, 2 * PI - 1e-9, tol); p[p.length - 1] = p[0];
+      res = [[p, true]];
+    } else if (t === 'ARC') {
+      res = [[arcPts(g('10'), g('20'), g('40'), g('50') * PI / 180, g('51') * PI / 180, tol), false]];
+    } else if (t === 'LWPOLYLINE' || t === 'POLYLINE') {
+      const vs = e.v.map(v => [parseFloat(v['10'] || 0), parseFloat(v['20'] || 0), parseFloat(v['42'] || 0)]);
+      const closed = Math.trunc(g('70', 0)) & 1;
+      if (!vs.length) return [];
+      let pts = [vs[0].slice(0, 2)];
+      const n = vs.length;
+      for (let i = 0; i < n - 1 + (closed ? 1 : 0); i++) {
+        const a = vs[i], b = vs[(i + 1) % n];
+        pts = pts.concat(bulgePts(a.slice(0, 2), b.slice(0, 2), a[2], tol).slice(1));
+      }
+      if (closed && dist(pts[0], pts[pts.length - 1]) > 1e-9) pts.push(pts[0]);
+      res = [[pts, !!closed || dist(pts[0], pts[pts.length - 1]) < 1e-6]];
+    } else if (t === 'ELLIPSE') {
+      const cx = g('10'), cy = g('20'), mx = g('11'), my = g('21'), ra = g('40', 1);
+      const p0 = g('41', 0); let p1 = g('42', 2 * PI);
+      while (p1 <= p0) p1 += 2 * PI;
+      const R = Math.hypot(mx, my), ang = Math.atan2(my, mx);
+      const n = Math.max(16, Math.trunc((p1 - p0) * R / Math.max(tol * 20, 1e-3)));
+      const pts = [];
+      for (let k = 0; k <= n; k++) {
+        const u = p0 + (p1 - p0) * k / n, x = R * Math.cos(u), y = R * ra * Math.sin(u);
+        pts.push([cx + x * Math.cos(ang) - y * Math.sin(ang), cy + x * Math.sin(ang) + y * Math.cos(ang)]);
+      }
+      const closed = Math.abs((p1 - p0) - 2 * PI) < 1e-6;
+      if (closed) pts[pts.length - 1] = pts[0];
+      res = [[pts, closed]];
+    } else if (t === 'SPLINE') {
+      const deg = Math.trunc(g('71', 3)), kn = e.L40 || [];
+      const zip = (a, b) => (a || []).map((x, i) => [x, (b || [])[i]]).filter(p => p[1] !== undefined);
+      const cps = zip(e.L10, e.L20), fps = zip(e.L11, e.L21);
+      let pts = null;
+      if (cps.length && kn.length && kn.length === cps.length + deg + 1) {
+        let L = 0; for (let i = 0; i < cps.length - 1; i++) L += dist(cps[i], cps[i + 1]);
+        const n = Math.max(20, Math.trunc(L / Math.max(tol * 10, 1e-3)));
+        const u0 = kn[deg], u1 = kn[kn.length - deg - 1], step = (u1 - u0) / (n - 1);
+        pts = [];
+        for (let i = 0; i < n; i++) pts.push(bsplineEval(kn, cps, deg, i === n - 1 ? u1 : i * step + u0));
+      }
+      if (pts === null) pts = fps.length ? fps : cps;
+      if (!pts.length) return [];
+      const closed = (Math.trunc(g('70', 0)) & 1) || (pts.length > 2 && dist(pts[0], pts[pts.length - 1]) < 1e-6);
+      if (closed && dist(pts[0], pts[pts.length - 1]) > 1e-9) pts = pts.concat([pts[0]]);
+      res = [[pts, !!closed]];
+    } else if (t === 'INSERT' && e['2'] in blocks && depth < 16) {
+      const sub = [g('10'), g('20'), g('41', 1), g('42', 1), g('50') * PI / 180];
+      for (const be of blocks[e['2']]) res = res.concat(flatten(be, tol, blocks, sub, depth + 1));
+    }
+    if (ocs) res = res.map(([p, c]) => [p.map(([x, y]) => [-x, y]), c]);
+    return res.map(([p, c]) => [tfApply(tf, p), c]);
+  }
+
+  function readPaths(parsed, tol) {
+    if (parsed.paths) return parsed.paths.map(([p, c]) => [p.map(q => q.slice()), c]);   // SVG / STL importers
+    let out = [];
+    for (const e of parsed.ents) out = out.concat(flatten(e, tol, parsed.blocks, null));
+    return out;
+  }
+
+  // ---------------------------------------------------------------- geometry
+  function area(p) {
+    let s = 0;
+    for (let i = 0; i < p.length - 1; i++) s += p[i][0] * p[i + 1][1] - p[i + 1][0] * p[i][1];
+    return 0.5 * s;
+  }
+  function inside(pt, poly) {
+    const [x, y] = pt; let c = false;
+    for (let i = 0; i < poly.length - 1; i++) {
+      const [x1, y1] = poly[i], [x2, y2] = poly[i + 1];
+      if ((y1 > y) !== (y2 > y) && x < (x2 - x1) * (y - y1) / (y2 - y1) + x1) c = !c;
+    }
+    return c;
+  }
+
+  function chain(paths, join, closeGap) {
+    const closed = paths.filter(([p, c]) => c && p.length > 3).map(([p]) => p);
+    const opens = paths.filter(([p, c]) => !c && p.length > 1).map(([p]) => p.slice());
+    const loops = [], left = []; let autoclosed = 0;
+    while (opens.length) {
+      let cur = opens.shift(), grew = true;
+      while (grew && dist(cur[0], cur[cur.length - 1]) > join) {
+        grew = false;
+        for (let i = 0; i < opens.length; i++) {
+          const o = opens[i];
+          if (dist(cur[cur.length - 1], o[0]) <= join) { cur = cur.concat(o.slice(1)); opens.splice(i, 1); grew = true; break; }
+          if (dist(cur[cur.length - 1], o[o.length - 1]) <= join) { cur = cur.concat(o.slice().reverse().slice(1)); opens.splice(i, 1); grew = true; break; }
+          if (dist(cur[0], o[o.length - 1]) <= join) { cur = o.concat(cur.slice(1)); opens.splice(i, 1); grew = true; break; }
+          if (dist(cur[0], o[0]) <= join) { cur = o.slice().reverse().concat(cur.slice(1)); opens.splice(i, 1); grew = true; break; }
+        }
+      }
+      const gap = dist(cur[0], cur[cur.length - 1]);
+      if (gap <= join && cur.length > 3) { cur[cur.length - 1] = cur[0]; loops.push(cur); }
+      else if (cur.length > 3 && gap <= closeGap) { cur.push(cur[0]); loops.push(cur); autoclosed++; }
+      else left.push(cur);
+    }
+    return { loops: closed.concat(loops), opens: left, autoclosed };
+  }
+
+  function clean(p, eps = 1e-4) {
+    const q = [p[0]];
+    for (const pt of p.slice(1)) if (dist(pt, q[q.length - 1]) > eps) q.push(pt);
+    if (dist(q[0], q[q.length - 1]) > eps) q.push(q[0]); else q[q.length - 1] = q[0];
+    const r = [q[0]];
+    for (let i = 1; i < q.length - 1; i++) {
+      const a = r[r.length - 1], b = q[i], c = q[i + 1];
+      if (Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) > 1e-9) r.push(b);
+    }
+    r.push(q[q.length - 1]);
+    return r;
+  }
+
+  // Offset closed CCW poly by d (positive = outward). Miter joins, limit 3, bevel beyond.
+  function offset(poly, d) {
+    const pts = poly.slice(0, -1), n = pts.length, out = [];
+    for (let i = 0; i < n; i++) {
+      const a = pts[(i - 1 + n) % n], b = pts[i], c = pts[(i + 1) % n];
+      let t1 = [b[0] - a[0], b[1] - a[1]]; const l1 = Math.hypot(...t1); t1 = [t1[0] / l1, t1[1] / l1];
+      let t2 = [c[0] - b[0], c[1] - b[1]]; const l2 = Math.hypot(...t2); t2 = [t2[0] / l2, t2[1] / l2];
+      const n1 = [t1[1], -t1[0]], n2 = [t2[1], -t2[0]];
+      let bx = n1[0] + n2[0], by = n1[1] + n2[1]; const bl = Math.hypot(bx, by);
+      if (bl < 1e-9) { out.push([b[0] + n1[0] * d, b[1] + n1[1] * d]); continue; }
+      bx /= bl; by /= bl;
+      const cosh = bx * n1[0] + by * n1[1];
+      const m = d / Math.max(cosh, 1e-9);
+      if (Math.abs(m) > 3 * Math.abs(d)) {
+        out.push([b[0] + n1[0] * d, b[1] + n1[1] * d]); out.push([b[0] + n2[0] * d, b[1] + n2[1] * d]);
+      } else out.push([b[0] + bx * m, b[1] + by * m]);
+    }
+    out.push(out[0]);
+    const a0 = area(poly), a1 = area(out);
+    if (a1 <= 0 || (d < 0 && a1 > a0) || (d > 0 && a1 < a0)) return null;
+    return out;
+  }
+
+  // ---------------------------------------------------------------- main conversion
+  // parsed: result of parseDXF(text). opts: material, units ('auto'|'in'|'mm'), feed, pierce,
+  // kerf, margin, lead, closeGaps (in), tol (mm), name, drawing, scale, rotate (deg CCW).
+  function convert(parsed, opts) {
+    const o = Object.assign({ material: '16ga', units: 'auto', kerf: 1.1, margin: 1.0, lead: 4.0,
+      closeGaps: 0, tol: 0.02, scale: 1, rotate: 0, name: 'part', drawing: 'part.dxf' }, opts || {});
+    const TB = TABLES[o.table || 'tds'];
+    if (!TB) throw new Error('Unknown table ' + o.table);
+    const lm = TB !== TABLES.tds;         // any table but the TDS one: the Langmuir, or a format from posts.js (TB.write)
+    if (lm && !(opts && opts.kerf)) o.kerf = TB.kerf;
+    if (lm && !(opts && opts.margin != null)) o.margin = TB.margin;   // keeps every touch-off on the metal when zero is at the sheet corner
+    if (!TB.materials[o.material]) throw new Error('Unknown material ' + o.material);
+    const M = Object.assign({}, TB.materials[o.material]);
+    if (o.feed) { M.F = o.feed; M.ok = true; }
+    if (o.unconfirmed) M.ok = false;            // tuned in the app but not yet marked as a good cut
+    if (o.pierce) M.pierce = o.pierce;
+    if (lm && o.ph) M.ph = o.ph;
+    if (lm && o.ch) M.ch = o.ch;
+    const warn = (parsed.notes || []).slice();
+    // read one drawing into mm paths: units (from the file or guessed), then scale + rotate
+    function toMM(pz, units, scale, rotate, label) {
+      const ins = pz.units;
+      let raw = readPaths(pz, 1e-3);
+      if (!raw.length) throw new Error(label ? `No geometry found in ${label}.` : 'No geometry found in the DXF.');
+      let xs = [], ys = [];
+      for (const [p] of raw) for (const [x, y] of p) { xs.push(x); ys.push(y); }
+      const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+      let unit;
+      if (units && units !== 'auto') unit = units;
+      else if (ins === 1) unit = 'in';
+      else if (ins === 4) unit = 'mm';
+      else {
+        unit = span < 70 ? 'in' : 'mm';
+        warn.push(`${label ? label + ': ' : ''}DXF has no units set; guessed ${unit} (part spans ${fx(span, 2)}). Check the size, or set the units.`);
+      }
+      const S = unit === 'in' ? 25.4 : 1.0;
+      raw = readPaths(pz, o.tol / (S * Math.abs(scale || 1)));
+      // scale + rotate about the drawing's center (layout is re-zeroed later anyway)
+      const k = S * (scale || 1), rot = (rotate || 0) * PI / 180, cr = Math.cos(rot), sr = Math.sin(rot);
+      const tfm = (scale === 1 && !rotate)
+        ? (([x, y]) => [x * S, y * S])
+        : (([x, y]) => { const X = x * k, Y = y * k; return [X * cr - Y * sr, X * sr + Y * cr]; });
+      return { paths: raw.map(([p, c]) => [p.map(tfm), c]), unit, ins };
+    }
+    const bbox = ps => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+      for (const [p] of ps) for (const [x, y] of p) { a = Math.min(a, x); c = Math.max(c, x); b = Math.min(b, y); d = Math.max(d, y); }
+      return { x: a, y: b, w: c - a, h: d - b }; };
+    const main = toMM(parsed, o.units, o.scale, o.rotate);
+    const unit = main.unit, ins = main.ins;
+    let paths = main.paths;
+    // Nesting: copies of the drawing, plus any other part files, laid out on the sheet.
+    let nest = null;
+    const nCopies = Math.max(1, Math.min(500, Math.floor(o.copies || 1)));
+    const extras = (o.extras || []).filter(x => x && x.parsed && (x.copies || 0) >= 1);
+    const gap = Math.max(0, o.gap == null ? 6.35 : o.gap), sheetW = o.sheetW || TB.w;
+    if (nCopies > 1 && !extras.length) {   // one drawing: plain grid
+      const bb = bbox(paths), pw = bb.w + gap, ph = bb.h + gap;
+      const cols = Math.max(1, Math.min(nCopies, Math.floor((sheetW - 2 * o.margin + gap) / pw) || 1));
+      const rows = Math.ceil(nCopies / cols);
+      const base = paths; paths = [];
+      for (let i = 0; i < nCopies; i++) {
+        const dx = (i % cols) * pw, dy = Math.floor(i / cols) * ph;
+        for (const [p, cl] of base) paths.push([p.map(([x, y]) => [x + dx, y + dy]), cl]);
+      }
+      nest = { copies: nCopies, cols, rows, gap, w: bb.w, h: bb.h };
+      if (cols * pw - gap + 2 * o.margin > sheetW) warn.push('One copy is wider than the sheet width.');
+    } else if (extras.length) {            // several drawings: rows, tallest first, filled across the sheet width
+      const items = [{ name: o.drawing, paths, n: nCopies }];
+      for (const x of extras) items.push({ name: x.name || 'part', n: Math.min(500, Math.floor(x.copies)),
+        paths: toMM(x.parsed, x.units || 'auto', x.scale || 1, x.rotate || 0, x.name || 'a part file').paths });
+      const inst = [];
+      for (const it of items) { it.bb = bbox(it.paths); for (let i = 0; i < it.n; i++) inst.push(it); }
+      if (inst.length > 1000) throw new Error('Too many parts to nest (over 1000).');
+      inst.sort((p, q) => q.bb.h - p.bb.h);
+      let x = 0, y = 0, rowH = 0, rows = 1, maxX = 0;
+      const avail = sheetW - 2 * o.margin;
+      paths = [];
+      for (const it of inst) {
+        if (x > 0 && x + it.bb.w > avail) { x = 0; y += rowH + gap; rowH = 0; rows++; }
+        if (it.bb.w > avail) warn.push(`${it.name} is wider than the sheet width.`);
+        const dx = x - it.bb.x, dy = y - it.bb.y;
+        for (const [p, cl] of it.paths) paths.push([p.map(([px, py]) => [px + dx, py + dy]), cl]);
+        x += it.bb.w + gap; rowH = Math.max(rowH, it.bb.h); maxX = Math.max(maxX, x - gap);
+      }
+      nest = { copies: inst.length, rows, gap, w: items[0].bb.w, h: items[0].bb.h, kinds: items.length,
+        list: items.map(it => ({ name: it.name, n: it.n, w: it.bb.w, h: it.bb.h })) };
+    }
+    const ch = chain(paths, 0.05, o.closeGaps * 25.4);
+    let loops = ch.loops;
+    // Specks: open bits under 0.25 mm long (CAD/trace leftovers) can't be cut; drop them quietly.
+    const plen = p => { let L = 0; for (let i = 0; i < p.length - 1; i++) L += dist(p[i], p[i + 1]); return L; };
+    const opens = ch.opens.filter(p => plen(p) >= 0.25);
+    if (opens.length < ch.opens.length) warn.push(`${ch.opens.length - opens.length} tiny open speck(s) under 0.25 mm were ignored.`);
+    if (ch.autoclosed) warn.push(`${ch.autoclosed} contour(s) had a small gap and were closed with a straight line - check them in the sim.`);
+    let gapList = [];
+    if (opens.length) {
+      gapList = opens.map(p => dist(p[0], p[p.length - 1]) / 25.4).sort((a, b) => a - b);
+      warn.push(`${opens.length} open path(s) SKIPPED (shown blue in the sim). End gaps ${fx(gapList[0], 3)}-${fx(gapList[gapList.length - 1], 3)} in. ` +
+        `Turn on "close gaps" at ${fx(Math.min(0.25, Math.round((gapList[gapList.length - 1] + 0.01) * 100) / 100), 2)} in to close them with a straight line if they should be closed.`);
+    }
+    loops = loops.map(l => clean(l));
+    loops = loops.filter(l => l.length > 3 && Math.abs(area(l)) > 0.01).map(l => (area(l) > 0 ? l : l.slice().reverse()));
+    const uniq = [];
+    for (const l of loops) if (!uniq.some(u => Math.abs(area(l) - area(u)) < 0.01 && dist(l[0], u[0]) < 0.05)) uniq.push(l);
+    if (uniq.length < loops.length) warn.push(`${loops.length - uniq.length} duplicate contour(s) removed.`);
+    loops = uniq;
+    let bminx = Infinity, bminy = Infinity, bmaxx = -Infinity, bmaxy = -Infinity;
+    for (const l of loops) for (const q of l) { bminx = Math.min(bminx, q[0]); bmaxx = Math.max(bmaxx, q[0]); bminy = Math.min(bminy, q[1]); bmaxy = Math.max(bmaxy, q[1]); }
+    let partW = loops.length ? bmaxx - bminx : 0, partH = loops.length ? bmaxy - bminy : 0;
+    const areas = loops.map(l => Math.abs(area(l)));
+    const depth = loops.map((l, i) => loops.reduce((s, m, j) => s + (j !== i && areas[j] > areas[i] && inside(l[0], m) ? 1 : 0), 0));
+    const D = o.kerf / 2.0; let contours = [];
+    loops.forEach((l, i) => {
+      const hole = depth[i] % 2 === 1;
+      let off = offset(l, hole ? -D : D);
+      if (off === null) {
+        warn.push(`A ${hole ? 'hole' : 'part'} near (${fx(l[0][0] / 25.4, 2)}, ${fx(l[0][1] / 25.4, 2)}) in is too small for the kerf and was SKIPPED.`);
+        return;
+      }
+      if (hole) off = off.slice().reverse();
+      contours.push({ p: off, hole, depth: depth[i], src: l, srcA: areas[i] });
+    });
+    let outers = contours.filter(c => !c.hole);
+    outers.forEach((c, i) => { c.pid = i; });
+    for (const c of contours) if (c.hole) {
+      const own = outers.filter(ou => ou.srcA > c.srcA && inside(c.src[0], ou.src));
+      c.own = own.length ? own.reduce((b, x) => (x.srcA < b.srcA ? x : b)) : null;
+    }
+    const allParts = outers.length;
+    if (o.keep && o.keep.length) {             // cut only the picked parts (and their holes)
+      const K = new Set(o.keep);
+      contours = contours.filter(c => (c.hole ? c.own && K.has(c.own.pid) : K.has(c.pid)));
+      outers = contours.filter(c => !c.hole);
+      if (!outers.length) throw new Error('The picked part is no longer there. Tap Show all.');
+      bminx = bminy = Infinity; bmaxx = bmaxy = -Infinity;
+      for (const c of contours) for (const q of c.src) { bminx = Math.min(bminx, q[0]); bmaxx = Math.max(bmaxx, q[0]); bminy = Math.min(bminy, q[1]); bmaxy = Math.max(bmaxy, q[1]); }
+      partW = bmaxx - bminx; partH = bmaxy - bminy;
+    }
+    const small = [];
+    for (const c of contours) {
+      const p = c.p, n = p.length - 1;
+      let kk = 0, best = -1;
+      for (let i = 0; i < n; i++) { const L = dist(p[i], p[i + 1]); if (L > best) { best = L; kk = i; } }
+      const s = p[kk], e = p[kk + 1], m = [(s[0] + e[0]) / 2, (s[1] + e[1]) / 2];
+      let t = [e[0] - s[0], e[1] - s[1]]; const tl = Math.hypot(...t); t = [t[0] / tl, t[1] / tl];
+      const nrm = [t[1], -t[0]];
+      let L = o.lead, pierce;
+      if (c.hole) {
+        let cx = 0, cy = 0; for (const q of p.slice(0, -1)) { cx += q[0]; cy += q[1]; } cx /= n; cy /= n;
+        const rEq = Math.sqrt(Math.abs(area(p)) / PI);
+        L = Math.min(o.lead * 0.75, rEq * 0.6);
+        pierce = [m[0] + nrm[0] * L, m[1] + nrm[1] * L];
+        if (!inside(pierce, p) || rEq < 4) pierce = inside([cx, cy], p) ? [cx, cy] : pierce;
+        if (rEq < 2.5) small.push(2 * (rEq + D) / 25.4);
+      } else pierce = [m[0] + nrm[0] * L, m[1] + nrm[1] * L];
+      c.start = m; c.pierce = pierce;
+      c.seq = p.slice(kk + 1, -1).concat(p.slice(0, kk + 1), [m]);
+      const ov = o.over == null ? 1.0 : o.over; c.over = [m[0] + t[0] * ov, m[1] + t[1] * ov];
+    }
+    if (small.length) warn.push(`${small.length} hole(s) about 1/4 in or smaller (smallest ~${fx(Math.min(...small), 3)} in) - plasma may not cut these clean; consider drilling.`);
+    const argmin = (arr, f) => arr.reduce((b, x) => (f(x) < f(b) ? x : b));
+    let order = [], pos = [0, 0];
+    const pend = contours.filter(c => !c.hole);
+    const orphans = contours.filter(c => c.hole && !c.own);
+    while (pend.length) {
+      const ou = argmin(pend, c => dist(pos, c.pierce)); pend.splice(pend.indexOf(ou), 1);
+      const hs = contours.filter(c => c.hole && c.own === ou);
+      while (hs.length) { const h = argmin(hs, c => dist(pos, c.pierce)); hs.splice(hs.indexOf(h), 1); order.push(h); pos = h.start; }
+      order.push(ou); pos = ou.start;
+    }
+    order = orphans.concat(order);
+    if (!order.length) throw new Error('Nothing to cut: no closed shapes were found.' + (opens.length ? ' All paths are open - try closing gaps.' : ''));
+    let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
+    for (const c of order) for (const q of c.p.concat([c.pierce])) {
+      minx = Math.min(minx, q[0]); maxx = Math.max(maxx, q[0]); miny = Math.min(miny, q[1]); maxy = Math.max(maxy, q[1]);
+    }
+    const ox = o.margin - minx, oy = o.margin - miny;
+    const W = maxx - minx + o.margin, H = maxy - miny + o.margin;
+    if (lm) {
+      const lw = o.sheetW || TB.w, lh = o.sheetH || TB.h;
+      if (W > lw + 0.01 || H > lh + 0.01) warn.push(`Layout is ${fx(W / 25.4, 1)} x ${fx(H / 25.4, 1)} in - bigger than the ${+fx(lw / 25.4, 2)} x ${+fx(lh / 25.4, 2)} in sheet size set under Nesting.`);
+      if (o.z !== false && M.ch >= M.ph) warn.push('Cut height should be lower than pierce height. Check the numbers under Advanced.');
+    } else if (W > TABLE_MM || H > TABLE_MM) warn.push(`Layout is ${fx(W / 25.4, 1)} x ${fx(H / 25.4, 1)} in - bigger than the 60 x 60 table. Nest long parts at 45 deg.`);
+    const sh = q => [q[0] + ox, q[1] + oy];
+    const fm = v => (Math.abs(v) >= 5e-4 ? fx(v, 3).replace(/0+$/, '').replace(/\.$/, '') : '0');
+    const F = Math.trunc(M.F);
+    const nParts = order.filter(c => !c.hole).length, nHoles = order.length - nParts;
+    let gcode, sim;
+    if (TB.write) {
+      const w = TB.write({ o, M, W, H, order, sh, nest, nParts, nHoles });
+      gcode = w.gcode; warn.unshift(...w.warn);
+      sim = simulate(w.simText, w.U);
+    } else if (lm) {
+      gcode = fireControl({ o, M, W, H, order, sh, nest, nParts, nHoles });
+      sim = simulate(gcode, 25.4);
+    } else {
+    const hdr = [
+      '(Made by TDS Plasma app (c) 2026 Mike Edwards - Fusion OpenBuilds GRBL post format)',
+      '(OpenBuilds CNC : GRBL/BlackBox)', '(Units = mm)', '(Laser UsePierce = true)', '',
+      `(Drawing name : ${o.drawing})`, `(Program Name : ${o.name})`,
+      `(Stock : XxYxZ : ${fx(W, 0)}x${fx(H, 0)} mm = ${fx(W / 25.4, 2)} x ${fx(H / 25.4, 2)} in)`,
+      `(Material : ${M.note})`, `(Contours : ${nParts} parts, ${nHoles} holes - holes cut first)`,
+      `(  Tool 1: Plasma Cutter, kerf ${pyf(o.kerf)} mm - kerf comp applied in the path)`];
+    if (nest && nest.list) { hdr.push(`(Nested : ${nest.copies} parts from ${nest.kinds} files, ${nest.rows} rows, ${fx(nest.gap / 25.4, 3)} in gap)`);
+      for (const it of nest.list) hdr.push(`(  ${it.n} x ${String(it.name).replace(/[()]/g, '')})`); }
+    else if (nest) hdr.push(`(Nested : ${nest.copies} copies, ${nest.cols} across x ${nest.rows} rows, ${fx(nest.gap / 25.4, 3)} in gap)`);
+    if (o.scale !== 1 || o.rotate) hdr.push(`(Scaled ${pyf(o.scale)}x, rotated ${pyf(o.rotate)} deg from the DXF)`);
+    hdr.push('', 'G90 G94 G17', 'G21', '',
+      `(plasma pierce height ${pyf(M.ph)})`, '(plasma topHeight 0)', `(plasma cutHeight ${pyf(M.ch)})`,
+      `(plasma pierceTime ${pyf(M.pierce)})`);
+    if (!M.ok) hdr.push(`(feed ${F} mm/min is a STARTING POINT - not confirmed on this table)`);
+    hdr.push('', 'G54', '(Plasma cutting with GRBL.)', '(Using torch height probe and pierce delay.)', 'G53 G0 Z-10');
+    const body = [];
+    order.forEach((c, i) => {
+      const pz = sh(c.pierce);
+      if (i === 0) body.push(`G0 X${fm(pz[0])} Y${fm(pz[1])} F2000`, `G0 X${fm(pz[0])} Y${fm(pz[1])} Z15`);
+      else body.push(`G0 X${fm(pz[0])} Y${fm(pz[1])}`);
+      body.push(`G0 Z${fm(M.ph)}`, '', 'G38.2 Z-15 F100', 'G10 L20 P0 Z-5',
+        `G0 X${fm(pz[0])} Y${fm(pz[1])} Z${fm(M.ph)}  ; force position after probe and move to pierceheight`,
+        i === 0 ? 'M3 S1000' : 'M3', `G4 P${pyf(M.pierce)}`, `G1 Z${fm(M.ch)} F${F}`);
+      const st = sh(c.start); body.push(`G1 X${fm(st[0])} Y${fm(st[1])}`);
+      for (const q0 of c.seq) { const q = sh(q0); body.push(`X${fm(q[0])} Y${fm(q[1])}`); }
+      const ov = sh(c.over); body.push(`X${fm(ov[0])} Y${fm(ov[1])}`);
+      body.push('M5', i < order.length - 1 ? 'G0 Z5' : 'G0 Z15');
+    });
+    const tail = ['', 'M5', 'G53 G0 Z-10', 'G0 X0 Y0', 'M30'];
+    gcode = hdr.concat(body, tail).join('\n') + '\n';
+    sim = simulate(gcode);
+    }
+    return {
+      table: o.table || 'tds', gcode, sim, warnings: warn, unit, ins, W, H, F, partW: nest ? nest.w : partW, partH: nest ? nest.h : partH, nest, scale: o.scale, rotate: o.rotate, material: M, nParts, nHoles,
+      skipped: opens.map(p => p.map(sh)),
+      contours: order.map(c => ({ hole: c.hole, pid: c.hole ? (c.own ? c.own.pid : null) : c.pid, p: c.p.map(sh), pierce: sh(c.pierce) })),
+      allParts,
+    };
+  }
+
+  // ---------------------------------------------------------------- Langmuir FireControl output (inches)
+  // Matches the output of Langmuir's own Fusion post (v1.6-af) line for line: version code first, touch-off with
+  // G92 / G38.2 / G38.4 / G92, springback, pierce height, M3, G4, cut height, H1 (height control on), cut, H0, M5,
+  // 1 in retract, then M30 and a whole-number (PS<top cut speed>) as the last line. No G53, G54 or G10 here: those
+  // belong to the TDS table's controller.
+  function fireControl({ o, M, W, H, order, sh, nest, nParts, nHoles }) {
+    const num = v => { let s = v.toFixed(4).replace(/0+$/, ''); if (s === '-0.') s = '0.'; return s; };   // 1.25, 3., 0.
+    const f4 = mm => num(mm / 25.4);
+    // Comments: letters, digits and a few safe marks only. ! ~ and ? act as live commands on GRBL-type controllers.
+    const txt = s => String(s).replace(/[^A-Za-z0-9 .,_\/-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+    const F = Math.max(1, +(M.F / 25.4).toFixed(1)), z = o.z !== false, thc = z && o.thc !== false;
+    const sb = o.springback == null ? 0.02 : o.springback / 25.4;
+    const g = ['(v1.6-af)',
+      '(TDS Plasma app, copyright 2026 Mike Edwards)',
+      '(FOR LANGMUIR FIRECONTROL ONLY)',
+      `(Drawing ${txt(o.drawing)})`, `(Program ${txt(o.name)})`,
+      `(Material ${txt(M.note)}, about ${M.amps} amps)`,
+      `(Sheet needed ${fx((W + o.margin) / 25.4, 2)} x ${fx((H + o.margin) / 25.4, 2)} in)`,
+      `(${nParts} parts, ${nHoles} holes, holes cut first)`];
+    if (nest) g.push(`(Nested ${nest.copies} parts, ${fx(nest.gap / 25.4, 3)} in gap)`);
+    if (o.scale !== 1 || o.rotate) g.push(`(Scaled ${+(o.scale * 100).toFixed(2)} percent, rotated ${+(o.rotate || 0).toFixed(2)} deg)`);
+    g.push(`(Kerf ${fx(o.kerf / 25.4, 3)} in, already in the path)`);
+    if (!z) g.push('(Z OFF, no touch-off and no height moves)');
+    else if (!thc) g.push('(Torch height control OFF)');
+    if (!M.ok) g.push('(Feed is a starting point, not confirmed)');
+    g.push('G90 G94', 'G17', 'G20', 'H0');
+    for (const c of order) {
+      const p = sh(c.pierce);
+      g.push('', `G0 X${f4(p[0])} Y${f4(p[1])}`);
+      if (z) g.push('G92 Z0.', 'G38.2 Z-5. F100.', 'G38.4 Z0.5 F20.', 'G92 Z0.', `G0 Z${num(sb)} (IHS Springback + Backlash)`, 'G92 Z0.', `G0 Z${f4(M.ph)} (Pierce Height)`);
+      g.push('M3', `G4 P${+M.pierce}`);
+      if (z) g.push(`G0 Z${f4(M.ch)} (Cut Height)`);
+      if (thc) g.push('H1');
+      let last = null, first = true;
+      for (const q0 of [c.start, ...c.seq, c.over]) {
+        const q = sh(q0), xy = `X${f4(q[0])} Y${f4(q[1])}`;
+        if (xy !== last) { g.push(`G1 ${xy}${first ? ' F' + (Number.isInteger(F) ? F + '.' : F) : ''}`); first = false; }
+        last = xy;
+      }
+      g.push('H0', 'M5');
+      if (z) g.push('G0 Z1.');
+    }
+    g.push('', 'M30', `(PS${Math.round(F)})`);
+    return g.join('\n') + '\n';
+  }
+
+  // ---------------------------------------------------------------- backplot sim
+  // U: mm per program unit (25.4 for the inch FireControl programs)
+  function simulate(gcode, U = 1) {
+    let x = 0, y = 0, z = 0, torch = false, feed = 0, mode = 'G0', tc = 0, tr = 0, td = 0, cut = 0;
+    const issues = [], pierces = [], cuts = [], rapids = [];
+    gcode.split('\n').forEach((raw, idx) => {
+      const n = idx + 1, l = raw.split(';')[0].trim();
+      if (!l || l.startsWith('(')) return;
+      if (/^M3(\s|$)/.test(l)) { torch = true; pierces.push([x, y]); return; }
+      if (l.startsWith('M5')) { torch = false; return; }
+      const m4 = /^G4 P([\d.]+)/.exec(l); if (m4) { td += parseFloat(m4[1]); return; }
+      if (l.startsWith('G38') || l.startsWith('G10') || l.startsWith('G53') || l.startsWith('G92')) return;
+      const gm = /^G(\d+)/.exec(l); if (gm) mode = 'G' + gm[1];
+      const d = {}; let mm; const re = /([XYZF])(-?[\d.]+)/g;
+      while ((mm = re.exec(l))) d[mm[1]] = parseFloat(mm[2]) * U;
+      if ('F' in d) feed = d.F;
+      const nx = 'X' in d ? d.X : x, ny = 'Y' in d ? d.Y : y, nz = 'Z' in d ? d.Z : z;
+      const Lxy = Math.hypot(nx - x, ny - y);
+      if (mode === 'G0') {
+        if (torch && Lxy > 0) issues.push(`line ${n}: rapid with torch ON`);
+        tr += Lxy / 8000 * 60; if (Lxy > 0) rapids.push([x, y, nx, ny]);
+      } else {
+        if (!torch && Lxy > 0) issues.push(`line ${n}: feed move with torch OFF`);
+        if (torch && Lxy > 0) { cut += Lxy; cuts.push([x, y, nx, ny]); }
+        tc += Math.hypot(nx - x, ny - y, nz - z) / Math.max(feed, 1) * 60;
+      }
+      x = nx; y = ny; z = nz;
+    });
+    return { cutIn: cut / 25.4, min: (tc + tr + td) / 60, pierces, issues, cuts, rapids };
+  }
+
+  // Text report in the same shape as the skill's printout
+  function report(r) {
+    const L = [];
+    L.push(`UNITS  : DXF in ${r.unit} ($INSUNITS=${r.ins})`);
+    L.push(`SIZE   : ${fx(r.W / 25.4, 2)} x ${fx(r.H / 25.4, 2)} in  (${fx(r.W, 0)} x ${fx(r.H, 0)} mm)`);
+    L.push(`PARTS  : ${r.nParts}  HOLES: ${r.nHoles}  PIERCES: ${r.sim.pierces.length}`);
+    L.push(`CUT    : ${fx(r.sim.cutIn, 1)} in, ~${fx(r.sim.min, 1)} min at F${r.F}` + (r.material.ok ? '' : '  (feed NOT confirmed)'));
+    L.push('CHECKS : ' + (r.sim.issues.length ? r.sim.issues.join('; ') : 'no torch-on rapids, no torch-off feed moves, arcs n/a (all G1)'));
+    for (const w of r.warnings) L.push('WARN   : ' + w);
+    return L.join('\n');
+  }
+
+  const api = { MATERIALS, TABLES, parseDXF, readPaths, convert, simulate, report, TABLE_MM, _geo: { clean, offset, area, inside, chain } };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.TDSPlasma = api;
+})(typeof self !== 'undefined' ? self : this);
+</script>
+<script>/* Copyright (c) 2026 Mike Edwards. All rights reserved. See LICENSE. */
+/* Other tables: one G-code format per control software, with the settings an owner can change.
+ * The TDS table and the Langmuir keep their own writers in engine.js and never come through here.
+ * Setup values are kept in mm, mm/min and seconds, whatever units the G-code is written in.
+ */
+(function (root) {
+  'use strict';
+
+  // ---------------------------------------------------------------- settings
+  // t: len | speed | sec | num | pick | yes | code (one line) | lines. on: which formats show it (default: all).
+  // only: shown when this returns true for the current setup.
+  const zForm = ['grbl', 'mach3', 'uccnc'];
+  const probing = p => ['g38', 'g31', 'g28'].includes(p.touch);
+  const FIELDS = [
+    { g: 'Touch-off and height', k: 'touch', t: 'pick', on: zForm, label: 'How it finds the sheet',
+      pick: { g38: 'Probe (G38.2)', g31: 'Probe (G31)', g28: 'Floating head on the Z home switch (G28.1)', hand: 'No probe. I zero Z on the sheet by hand', custom: 'My own touch-off code' },
+      allow: { grbl: ['g38', 'hand', 'custom'], mach3: ['g31', 'g28', 'hand', 'custom'], uccnc: ['g31', 'hand', 'custom'] } },
+    { g: 'Touch-off and height', k: 'touchCode', t: 'lines', on: zForm, only: p => p.touch === 'custom', label: 'Touch-off code',
+      hint: 'Must leave Z at 0 on top of the sheet. You can use {offset}, {pierce}, {speed} and {max}; the app fills them in.' },
+    { g: 'Touch-off and height', k: 'offset', t: 'len', zero: true, on: zForm, only: p => probing(p) || p.touch === 'custom', label: 'Touch-off offset',
+      hint: 'How far the torch keeps moving after the tip touches, before the switch trips. To measure: lay paper on the sheet, jog down slowly until the switch trips, zero Z, then jog up until the paper just slides out. That Z number is the offset.' },
+    { g: 'Touch-off and height', k: 'probeF', t: 'speed', on: [...zForm, 'masso', 'avid'], only: p => ['masso', 'avid'].includes(p.ctrl) || probing(p) || p.touch === 'custom', label: 'Touch-off speed', hint: 'Measure the offset again if you change this.' },
+    { g: 'Touch-off and height', k: 'probeMax', t: 'len', on: zForm, only: p => ['g38', 'g31', 'custom'].includes(p.touch), label: 'Longest touch-off move', hint: 'The probe gives up after this far. Start with the torch closer to the sheet than this.' },
+    { g: 'Touch-off and height', k: 'zero', t: 'pick', on: ['avid'], label: 'How it finds the sheet', pick: { M3002: 'Ohmic, through the torch tip (M3002)', M3003: 'Switch in the torch mount (M3003)' },
+      hint: 'These are macros that Avid puts on its tables. M3003 allows 2.25 mm (0.0886 in) for the switch.' },
+    { g: 'Touch-off and height', k: 'lift', t: 'len', on: [...zForm, 'masso', 'avid'], label: 'Lift between cuts' },
+    { g: 'Touch-off and height', k: 'homed', t: 'yes', on: [...zForm, 'masso'], label: 'Raise Z to the top at the start and end', hint: 'Only if the table homes its Z axis every time it is turned on. Without homing, Z could go anywhere.' },
+    { g: 'Touch-off and height', k: 'safeZ', t: 'len', zero: true, neg: true, on: [...zForm, 'masso'], only: p => p.homed, label: 'Top position (machine Z)' },
+    { g: 'Torch', k: 'cutset', t: 'pick', on: ['tormach'], label: 'Speed, pierce and heights come from', pick: { fs: 'The metal picked in PathPilot (AutoFS)', app: 'This app' },
+      hint: 'PathPilot always supplies the arc volts and amps, so pick the metal there either way.' },
+    { g: 'Torch', k: 'fire', t: 'pick', on: ['torchmate4'], label: 'What turns the torch on', pick: { move: 'The cutting moves (no codes in the file)', m50: 'M50 on, M51 off' },
+      hint: 'Look at a file that already cuts on this table. If it has no M codes, leave this on cutting moves.' },
+    { g: 'Torch', k: 'on', t: 'code', on: zForm, label: 'Torch on code' },
+    { g: 'Torch', k: 'off', t: 'code', on: zForm, label: 'Torch off code' },
+    { g: 'Torch', k: 'dwell', t: 'pick', on: zForm, label: 'Pierce delay is written in', pick: { s: 'Seconds', ms: 'Milliseconds' },
+      hint: 'Must match the control software. If it is wrong, the torch either moves right away or sits there burning. Check it in the dry run.' },
+    { g: 'Torch', k: 'endDelay', t: 'sec', zero: true, label: 'Wait after torch off', on: [...zForm, 'plasmac', 'arcdroid'] },
+    { g: 'Torch', k: 'over', t: 'len', zero: true, label: 'Overlap at the end of a cut' },
+    { g: 'Torch height control (THC)', k: 'volts', t: 'code', on: ['avid'], label: 'Target arc volts', hint: 'Leave blank to use what is set on the Mach4 screen.' },
+    { g: 'Torch height control (THC)', k: 'thcOn', t: 'code', on: [...zForm, 'masso', 'avid'], label: 'THC on code', hint: 'Leave blank if the THC box works by itself, or there is none.' },
+    { g: 'Torch height control (THC)', k: 'thcOff', t: 'code', on: [...zForm, 'masso', 'avid'], label: 'THC off code' },
+    { g: 'Torch height control (THC)', k: 'g200', t: 'code', on: ['masso'], label: 'Extra G200 settings', hint: 'V = arc volts (0 = automatic), A = anti-dive, O = 0 touch switch or 1 ohmic, S = 1 stops after each pierce.' },
+    { g: 'File', k: 'units', t: 'pick', on: [...zForm, 'plasmac', 'arcdroid', 'avid', 'tormach', 'wincnc', 'torchmate', 'torchmate4'], label: 'Units', pick: { mm: 'Millimetres', in: 'Inches' } },
+    { g: 'File', k: 'margin', t: 'len', zero: true, label: 'Space between zero and the first cut', hint: 'Keeps the touch-off on the metal when zero is at the corner of the sheet.' },
+    { g: 'File', k: 'park', t: 'yes', on: [...zForm, 'plasmac', 'masso', 'arcdroid', 'avid', 'tormach', 'wincnc', 'torchmate'], label: 'Go back to X0 Y0 at the end' },
+    { g: 'File', k: 'end', t: 'pick', on: zForm, label: 'Last line', pick: { M30: 'M30', M2: 'M2' } },
+    { g: 'File', k: 'ext', t: 'pick', label: 'File type', pick: { gcode: '.gcode', nc: '.nc', tap: '.tap', ngc: '.ngc', gm: '.gm', fgc: '.fgc', txt: '.txt' } },
+    { g: 'File', k: 'comments', t: 'yes', on: [...zForm, 'masso', 'arcdroid'], label: 'Put notes in the file', hint: 'Turn off if the control software trips on comments.' },
+    { g: 'File', k: 'start', t: 'lines', label: 'Extra lines at the start' },
+    { g: 'File', k: 'finish', t: 'lines', label: 'Extra lines at the end' },
+  ];
+
+  const base = { units: 'mm', touch: 'g38', touchCode: '', offset: 5, probeF: 100, probeMax: 50, lift: 5, homed: false, safeZ: -10, on: 'M3', off: 'M5', dwell: 's',
+    endDelay: 0, over: 1, thcOn: '', thcOff: '', g200: '', zero: 'M3002', volts: '', cutset: 'fs', fire: 'move', margin: 6.35, park: true, end: 'M30', ext: 'nc', comments: true, start: '', finish: '' };
+  const PRESETS = {
+    grbl: { label: 'GRBL', sub: 'OpenBuilds, other GRBL', soft: 'the GRBL sender', w: 48, h: 48, p: { on: 'M3 S1000', ext: 'gcode' },
+      note: 'Same cutting code as the TDS table, with the parts that belong to that one table opened up.' },
+    mach3: { label: 'Mach3', sub: 'many older and custom tables', soft: 'Mach3', w: 48, h: 48, p: { units: 'in', touch: 'g31', offset: 1.5, lift: 10, ext: 'tap' },
+      note: 'Matches SheetCAM files that ran on a Mach3 table. Tables with a floating head often need the home switch touch-off instead of G31.' },
+    uccnc: { label: 'UCCNC', sub: 'CNCdrive controllers', soft: 'UCCNC', w: 48, h: 48, p: { units: 'in', touch: 'g31', offset: 1.5, lift: 10, thcOn: 'M205', thcOff: 'M206' },
+      note: 'Built from two UCCNC plasma post-processors. If the table has its own touch-off macro (M31 or M1031 on some), put it under My own touch-off code.' },
+    plasmac: { label: 'LinuxCNC', sub: 'QtPlasmaC', soft: 'QtPlasmaC', w: 48, h: 48, auto: true, p: { units: 'in', ext: 'ngc' },
+      note: 'From the QtPlasmaC manual. QtPlasmaC does the touch-off, pierce and heights itself. The app sends it the numbers for this metal at the top of the file.' },
+    masso: { label: 'MASSO', sub: 'G3 or Touch, plasma', soft: 'MASSO', w: 48, h: 48, auto: true, p: { probeF: 200, lift: 15, homed: true, safeZ: 0, thcOn: 'M667 F600', thcOff: 'M666', g200: 'V0 A0 O0 S0' },
+      note: 'From the MASSO manual, software version 5 or newer. MASSO does the touch-off, pierce and heights itself. Set the touch-off offset on the MASSO.' },
+    arcdroid: { label: 'ArcDroid', sub: 'robot arm cutter', soft: 'the ArcDroid', w: 24, h: 24, auto: true, p: { ext: 'gcode', endDelay: 0.3, park: false },
+      note: 'From the ArcDroid manual. Set Clear Z, Pierce Z and Cut Z on its Tune page, and set its Kerf to 0 because the app already allows for it.' },
+    avid: { label: 'Avid CNC', sub: 'Mach4 plasma', soft: 'Mach4', w: 48, h: 48, auto: true, p: { units: 'in', probeF: 500, lift: 10, thcOn: 'M62P4', thcOff: 'M63P4', park: false, ext: 'tap' },
+      note: 'Matches the Avid plasma guide and files that Avid owners posted. It uses macros that come on Avid tables (M3000 to M3003), so it will not work on other Mach4 tables.' },
+    tormach: { label: 'Tormach 1300PL', sub: 'PathPilot', soft: 'PathPilot', w: 48, h: 48, auto: true, p: { units: 'in' },
+      note: 'From the Tormach 1300PL manual. PathPilot does the touch-off and pierce itself. Pick the metal in PathPilot before you run the file.' },
+    torchmate: { label: 'Torchmate', sub: '4400, 4800, VMD software', soft: 'Torchmate VMD', w: 48, h: 48, auto: true, p: { units: 'in', ext: 'gm' },
+      note: 'Matches a real Torchmate .gm cut file. Set the pierce delay and heights in Job Setup on the Torchmate.' },
+    torchmate4: { label: 'Older Torchmate', sub: '2x2, Torchmate 3 or 4 software', soft: 'the Torchmate software', w: 24, h: 24, auto: true, p: { units: 'in', ext: 'fgc' },
+      note: 'Matches cut files from a Torchmate 2x2. The software turns the torch on for cutting moves and off for travel moves, so it has to be set to Full automatic mode. Set the pierce delay there too.' },
+    wincnc: { label: 'ShopSabre', sub: 'WinCNC plasma', soft: 'WinCNC', w: 48, h: 48, auto: true, p: { units: 'in', ext: 'tap' },
+      note: 'Uses the M61, M62 and M66 plasma macros. Pick the material in WinCNC, which sets the pierce and heights. Make sure WinCNC is not adding its own kerf, because the app already allows for it. If the files that already run on the table start with M65, add it under Extra lines at the start.' },
+  };
+
+  const oneLine = s => String(s == null ? '' : s).replace(/[^\x20-\x7e]/g, ' ').trim();
+  const many = s => String(s || '').split(/\r?\n/).map(oneLine).filter(Boolean);
+  function setup(ctrl, saved) {
+    const P = Object.assign({}, base, PRESETS[ctrl].p), s = saved || {};
+    for (const f of FIELDS) {
+      if (!(f.k in s) || (f.on && !f.on.includes(ctrl))) continue;
+      const v = s[f.k];
+      if (['len', 'speed', 'sec'].includes(f.t)) { if (typeof v === 'number' && isFinite(v) && (v > 0 || (f.zero && v === 0) || f.neg)) P[f.k] = v; }
+      else if (f.t === 'yes') P[f.k] = !!v;
+      else if (f.t === 'pick') { if (f.pick[v] && (!f.allow || f.allow[ctrl].includes(v))) P[f.k] = v; }
+      else P[f.k] = f.t === 'code' ? oneLine(v) : many(v).join('\n');
+    }
+    if (!P.on) P.on = base.on;            // a blank torch code would leave the torch on, or never light it
+    if (!P.off) P.off = base.off;
+    P.ctrl = ctrl;
+    return P;
+  }
+  const fieldsFor = P => FIELDS.filter(f => (!f.on || f.on.includes(P.ctrl)) && (!f.only || f.only(P)));
+
+  // Which cut settings really go into the file. The rest are set on the table.
+  const sends = P => {
+    const all = P.ctrl !== 'tormach' || P.cutset === 'app', own = ['torchmate', 'torchmate4', 'wincnc'].includes(P.ctrl);
+    return { feed: all, pierce: all && !own, heights: all && !own && P.ctrl !== 'arcdroid' };
+  };
+
+  // ---------------------------------------------------------------- writer
+  const NOTES = ['plasmac', 'avid', 'tormach', 'torchmate4', 'wincnc'];      // these always carry notes: the app needs them to read its own file back
+  const LIT = '(TORCH ON - cutting moves follow)', OUT = '(TORCH OFF)';
+  function write(ctx) {
+    const { o, M, W, H, order, sh, nest, nParts, nHoles } = ctx, P = setup(o.table, o.setup), C = P.ctrl, warn = [];
+    const inch = P.units === 'in', U = inch ? 25.4 : 1;
+    const num = (mm, d) => { const s = (mm / U).toFixed(d == null ? (inch ? 4 : 3) : d).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, ''); return s === '-0' ? '0' : s; };
+    const txt = s => String(s).replace(/[^A-Za-z0-9 ._\/-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+    const feed = mm => num(mm, inch ? 1 : 0), F = feed(M.F), sec = s => String(+(+s).toFixed(3));
+    const dwell = s => 'G4 P' + (P.dwell === 'ms' ? Math.round(s * 1000) : sec(s));
+    const auto = !!PRESETS[C].auto, z = auto || o.z !== false, thc = z && !!o.thc;
+    const g = [], cm = s => { if (C !== 'torchmate' && (P.comments || NOTES.includes(C))) g.push(C === 'arcdroid' ? '; ' + s : '(' + s + ')'); };
+    cm('TDS Plasma app, copyright 2026 Mike Edwards');
+    cm('FORMAT ' + C + ' - for ' + PRESETS[C].label + ' only');
+    cm('Drawing ' + txt(o.drawing)); cm('Program ' + txt(o.name));
+    cm('Material ' + txt(M.note) + (M.amps ? ' about ' + M.amps + ' amps' : ''));
+    cm('Sheet needed ' + ((W + o.margin) / 25.4).toFixed(2) + ' x ' + ((H + o.margin) / 25.4).toFixed(2) + ' in');
+    cm(nParts + ' parts ' + nHoles + ' holes - holes cut first' + (nest ? ' - nested' : ''));
+    cm('Kerf ' + (o.kerf / 25.4).toFixed(3) + ' in already in the path');
+    if (!z) cm('Z OFF - no touch-off and no height moves');
+    if (!M.ok) cm('Feed is a starting point - not confirmed');
+
+    // start of the program
+    const unitCode = C === 'torchmate' ? (inch ? 'G70' : 'G71') : inch ? 'G20' : C === 'wincnc' ? 'G22' : 'G21';     // WinCNC reads G21 as centimetres
+    if (C === 'grbl') g.push('G90 G94 G17', unitCode, 'G54');
+    else if (C === 'mach3' || C === 'uccnc') g.push(unitCode, 'G90 G94 G17 G40 G49 G80');
+    else if (C === 'plasmac') g.push(`${unitCode} G40 G49 G64 P${inch ? '0.004' : '0.1'} G80 G90 G92.1 G94 G97`, 'M52 P1');
+    else if (C === 'masso') g.push('G21', 'G17', 'G90', 'G80', 'G94', 'T112 M6');
+    else if (C === 'avid') { g.push(unitCode, 'G53 G90 G91.1 G40', 'G64'); if (/^\d+(\.\d+)?$/.test(P.volts)) g.push(`m2020 (TARGET_TIP_VOLTS=${P.volts})`); }
+    else if (C === 'tormach') g.push(unitCode, 'G90 G94 G17 G40 G49 G80', 'G64 P0.005 Q0.005', 'G54', 'G43 H1', 'G30');
+    else if (C === 'torchmate') g.push(unitCode, 'G90', 'M06 T1');
+    else if (C === 'wincnc') g.push('G90', unitCode, 'G40');
+    else g.push(unitCode, 'G90');
+    g.push(...many(P.start));
+    const usesG53 = z && P.homed && (!auto || C === 'masso');
+    if (usesG53) g.push('G53 G0 Z' + num(P.safeZ));
+    if (C === 'plasmac') g.push(`(o=0, na=${txt(M.note)}, ph=${num(M.ph)}, pd=${sec(M.pierce)}, ch=${num(M.ch)}, fr=${F}, kw=${num(o.kerf)}, th=${thc ? 1 : 0}${M.amps ? ', ca=' + M.amps : ''}, pe=${sec(P.endDelay)})`, 'F#<_hal[plasmac.cut-feed-rate]>');
+    if (C === 'masso') g.push(`G200 F${feed(P.probeF)} P${num(M.ph)} D${Math.round(M.pierce * 1000)} C${num(M.ch)}${P.g200 ? ' ' + P.g200 : ''}`);
+    if (C === 'arcdroid') g.push(`M444 S${M.pierce.toFixed(3)} P${(+P.endDelay).toFixed(3)}`);
+    // Z is known here only when the owner zeroed it on the sheet by hand
+    if (z && !auto && P.touch === 'hand') g.push('G0 Z' + num(P.lift));
+
+    const byMove = C === 'torchmate4' && P.fire === 'move';
+    const [on, off] = { plasmac: ['M3 $0 S1', 'M5 $0'], avid: ['M62P3', 'M63P3'], tormach: ['G16', 'M205'], torchmate: ['M64', 'M65'], torchmate4: byMove ? [LIT, OUT] : ['M50', 'M51'], wincnc: ['M61', 'M62'] }[C] || (auto ? ['M3', 'M5'] : [P.on, P.off]);
+    const long = ['avid', 'torchmate', 'torchmate4'].includes(C), G0 = long ? 'G00 ' : 'G0 ', G1 = long ? 'G01 ' : 'G1 ';      // as those makers' files write them
+    const noF = C === 'plasmac' || !sends(P).feed, gap = () => { if (P.comments && C !== 'torchmate') g.push(''); };
+    const setZ = mm => (C === 'grbl' ? 'G10 L20 P0 Z' : 'G92 Z') + num(mm);
+    for (const c of order) {
+      const p = sh(c.pierce), at = `X${num(p[0])} Y${num(p[1])}`;
+      gap();
+      g.push(G0 + at);
+      if (z && !auto) {
+        // zero Z right where the torch is, then probe down a set distance from there: works before Z has ever been set
+        if (P.touch === 'g38') g.push(setZ(0), `G38.2 Z${num(-P.probeMax)} F${feed(P.probeF)}`, setZ(-P.offset));
+        else if (P.touch === 'g31') g.push(setZ(0), `G31 Z${num(-P.probeMax)} F${feed(P.probeF)}`, setZ(-P.offset));
+        else if (P.touch === 'g28') g.push(setZ(0), 'G28.1 Z0', setZ(-P.offset));
+        else if (P.touch === 'custom') g.push(...many(P.touchCode).map(l => l.replace(/\{offset\}/gi, num(P.offset)).replace(/\{pierce\}/gi, num(M.ph)).replace(/\{speed\}/gi, feed(P.probeF)).replace(/\{max\}/gi, num(P.probeMax))));
+        g.push(C === 'grbl' ? `G0 ${at} Z${num(M.ph)}` : 'G0 Z' + num(M.ph));     // GRBL forgets its position after a probe, so X and Y are given again
+      }
+      if (C === 'avid') g.push(`G31.0 Z-100 F${feed(P.probeF)}`, P.zero, 'M3001', 'm2020 (HC_WORK_Z_ZEROED=1)', 'G04 P0.1', 'G00 Z' + num(M.ph), 'G04 P0.002');      // Z-100 in either unit, as Avid writes it
+      if (C === 'tormach') { g.push('M200'); if (!noF) g.push('M207 P' + num(M.ph), 'M208 P' + num(M.ch), 'M209 P' + sec(M.pierce)); g.push('G15'); }
+      g.push(on);
+      // on the Avid the torch code waits for the next move, so a tiny one sets it off
+      if (C === 'avid') g.push('G00 Z' + num(M.ph - U * 0.001), 'G04 P' + sec(M.pierce), `G01 Z${num(M.ch)} F${feed(2540)}`, ...many(P.thcOff));
+      if (!auto) g.push(dwell(M.pierce));
+      if (z && !auto) g.push(`G1 Z${num(M.ch)} F${F}`);
+      if (thc && (!auto || C === 'masso')) g.push(...many(P.thcOn));
+      let last = null, first = true, lead = false;
+      for (const q0 of [c.start, ...c.seq, c.over]) {
+        const q = sh(q0), xy = `X${num(q[0])} Y${num(q[1])}`;
+        if (xy !== last) { g.push(`${G1}${xy}${first && !noF ? ' F' + F : ''}`); first = false; }
+        last = xy;
+        if (C === 'avid' && thc && !lead) g.push(...many(P.thcOn));      // height control only after the lead-in
+        lead = true;
+      }
+      if (thc && (!auto || C === 'masso')) g.push(...many(P.thcOff));
+      g.push(off);
+      if (C === 'avid') g.push('G91 G00 Z' + num(U * (inch ? 0.02 : 0.5)), 'G90', 'M3000', 'G00 Z' + num(P.lift));
+      if (!auto && P.endDelay > 0) g.push(dwell(P.endDelay));
+      if (z && (!auto || C === 'masso')) g.push('G0 Z' + num(P.lift));
+    }
+    gap();
+    g.push(...many(P.finish));
+    if (usesG53) g.push('G53 G0 Z' + num(P.safeZ));
+    if (C === 'tormach') g.push('G30');
+    if (P.park || C === 'torchmate4') g.push(G0 + 'X0 Y0');      // on the older Torchmate this travel move is what puts the torch out
+    if (C === 'wincnc') g.push('M66');
+    else if (C === 'torchmate') g.push('M02');
+    else if (C === 'torchmate4') g.push('M30');
+    else if (C === 'plasmac') g.push('M190 P-1', 'M2');
+    else if (C !== 'arcdroid') g.push(P.end);          // M30 isn't on the ArcDroid's list of codes
+
+    if (!auto && z && P.touch === 'custom' && !many(P.touchCode).length) warn.push('NOT READY: there is no touch-off code yet. Add it in Table setup.');
+    if (!auto && z && ['g38', 'g31', 'g28'].includes(P.touch) && !(o.setup && typeof o.setup.offset === 'number')) warn.push(`NOT READY: the touch-off offset is still our guess (${num(P.offset)} ${inch ? 'in' : 'mm'}). Measure yours and enter it in Table setup, or the torch will cut too high or drag.`);
+    if (!auto && z && P.lift <= M.ch) warn.push('Lift between cuts should be higher than the cut height. Check Table setup.');
+    if (!auto && P.dwell === 'ms') warn.push('Pierce delay is written in milliseconds. Make sure the control software is set the same way.');
+    if (C === 'tormach') warn.push(noF ? 'The speed, pierce delay and heights come from the metal you pick in PathPilot. The ones on this screen are not in the file.' : 'Pick the metal in PathPilot too. It sets the arc volts and amps.');
+    else if (!sends(P).pierce) warn.push(`The pierce delay and heights are not in this file. Set them in ${PRESETS[C].soft}.`);
+    if (C === 'arcdroid' && g.length > 3400) warn.push(`This file is ${g.length} lines. The ArcDroid manual says it holds about 3500. Cut fewer parts at a time.`);
+    return { gcode: g.join('\n') + '\n', warn, simText: simText(g, P, { on, off, F, noF }), U };
+  }
+
+  // Put any format into the plain codes the backplot reads, line for line, so its line numbers still match the file.
+  function simText(lines, P, c) {
+    let feedDone = !c.noF, lit = false;
+    return lines.map(l => {
+      const raw = l; l = l.replace(/^G0([01]) /, 'G$1 ');
+      if (raw === c.on) { lit = true; return 'M3'; }
+      if (raw === c.off) { lit = false; return 'M5'; }
+      const d = /^G0?4 P([\d.]+)$/.exec(l); if (d) return 'G4 P' + (P.dwell === 'ms' ? d[1] / 1000 : d[1]);
+      if (/^G0?[01] [XYZ]/.test(l)) { if (lit && !feedDone) { feedDone = true; return l + ' F' + c.F; } return l; }
+      return '';
+    }).join('\n');
+  }
+
+  // Torchmate .gm files carry no notes, but nothing else pairs G70 or G71 with M64
+  const isTorchmate = text => /^\s*G7[01]\b/m.test(String(text).slice(0, 1500)) && /^\s*M64\b/m.test(text);
+  // Which of these formats a saved file was made for, or ''
+  const madeFor = text => { const m = /^\s*[(;]\s*FORMAT (\w+) - for /m.exec(String(text).slice(0, 1500)); return m && PRESETS[m[1]] ? m[1] : isTorchmate(text) ? 'torchmate' : ''; };
+
+  // Adds the tables to the engine. Speeds start from the same cutter chart as the Langmuir; every one is a starting point.
+  function install(E) {
+    for (const [k, d] of Object.entries(PRESETS)) E.TABLES[k] = { label: d.label, materials: E.TABLES.langmuir.materials, kerf: E.TABLES.langmuir.kerf, margin: base.margin, w: d.w * 25.4, h: d.h * 25.4, write };
+    return api;
+  }
+
+  const api = { PRESETS, FIELDS, setup, fieldsFor, sends, write, madeFor, install };
+  if (typeof module !== 'undefined' && module.exports) { module.exports = api; install(require('./engine.js')); }
+  else { root.TDSPosts = api; install(root.TDSPlasma); }
+})(typeof self !== 'undefined' ? self : this);
+</script>
+<script>/* Copyright (c) 2026 Mike Edwards. All rights reserved. See LICENSE. */
+/* TDS plasma importers: SVG and STL -> the same path list the DXF reader gives the engine.
+ * Output: { paths: [[points_mm, closed], ...], units: 4 (mm), notes: [warnings] }
+ * Works in a browser or in Node, no dependencies.
+ */
+(function (root) {
+  'use strict';
+  const TOL = 0.02;   // mm, curve flattening tolerance (same as the DXF path)
+
+  // ------------------------------------------------------------------ affine 2x3 [a b c d e f]
+  const I = [1, 0, 0, 1, 0, 0];
+  const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3],
+    m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+  const ap = (m, p) => [m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]];
+
+  function parseTransform(s) {
+    let m = I.slice();
+    if (!s) return m;
+    const re = /(matrix|translate|scale|rotate|skewX|skewY)\s*\(([^)]*)\)/g; let t;
+    while ((t = re.exec(s))) {
+      const a = (t[2].match(/[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g) || []).map(Number);
+      let n = I;
+      switch (t[1]) {
+        case 'matrix': if (a.length === 6) n = a; break;
+        case 'translate': n = [1, 0, 0, 1, a[0] || 0, a[1] || 0]; break;
+        case 'scale': n = [a[0] ?? 1, 0, 0, a[1] ?? a[0] ?? 1, 0, 0]; break;
+        case 'rotate': {
+          const r = (a[0] || 0) * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r);
+          n = [c, sn, -sn, c, 0, 0];
+          if (a.length >= 3) n = mul(mul([1, 0, 0, 1, a[1], a[2]], n), [1, 0, 0, 1, -a[1], -a[2]]);
+          break;
+        }
+        case 'skewX': n = [1, 0, Math.tan((a[0] || 0) * Math.PI / 180), 1, 0, 0]; break;
+        case 'skewY': n = [1, Math.tan((a[0] || 0) * Math.PI / 180), 0, 1, 0, 0]; break;
+      }
+      m = mul(m, n);
+    }
+    return m;
+  }
+
+  // ------------------------------------------------------------------ curve flattening (in mm)
+  function flatCubic(p0, p1, p2, p3, tol, out, depth) {
+    const dx = p3[0] - p0[0], dy = p3[1] - p0[1], L = Math.hypot(dx, dy);
+    const dd = q => (L < 1e-12 ? Math.hypot(q[0] - p0[0], q[1] - p0[1]) : Math.abs((q[0] - p0[0]) * dy - (q[1] - p0[1]) * dx) / L);
+    if (depth > 18 || Math.max(dd(p1), dd(p2)) <= tol) { out.push(p3); return; }
+    const m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const a = m(p0, p1), b = m(p1, p2), c = m(p2, p3), ab = m(a, b), bc = m(b, c), mid = m(ab, bc);
+    flatCubic(p0, a, ab, mid, tol, out, depth + 1);
+    flatCubic(mid, bc, c, p3, tol, out, depth + 1);
+  }
+
+  // SVG elliptical arc -> cubic Bezier segments, in local coordinates
+  function arcToCubics(x1, y1, rx, ry, phi, fa, fs, x2, y2) {
+    if (!rx || !ry) return [[[x1, y1], [x1, y1], [x2, y2], [x2, y2]]];
+    rx = Math.abs(rx); ry = Math.abs(ry);
+    const cp = Math.cos(phi), sp = Math.sin(phi);
+    const dx = (x1 - x2) / 2, dy = (y1 - y2) / 2;
+    const x1p = cp * dx + sp * dy, y1p = -sp * dx + cp * dy;
+    const lam = (x1p * x1p) / (rx * rx) + (y1p * y1p) / (ry * ry);
+    if (lam > 1) { rx *= Math.sqrt(lam); ry *= Math.sqrt(lam); }
+    const num = rx * rx * ry * ry - rx * rx * y1p * y1p - ry * ry * x1p * x1p;
+    const den = rx * rx * y1p * y1p + ry * ry * x1p * x1p;
+    let co = Math.sqrt(Math.max(0, num / den)); if (fa === fs) co = -co;
+    const cxp = co * rx * y1p / ry, cyp = -co * ry * x1p / rx;
+    const cx = cp * cxp - sp * cyp + (x1 + x2) / 2, cy = sp * cxp + cp * cyp + (y1 + y2) / 2;
+    const ang = (ux, uy, vx, vy) => { const a = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy); return a; };
+    const t1 = ang(1, 0, (x1p - cxp) / rx, (y1p - cyp) / ry);
+    let dt = ang((x1p - cxp) / rx, (y1p - cyp) / ry, (-x1p - cxp) / rx, (-y1p - cyp) / ry);
+    if (!fs && dt > 0) dt -= 2 * Math.PI; else if (fs && dt < 0) dt += 2 * Math.PI;
+    const n = Math.max(1, Math.ceil(Math.abs(dt) / (Math.PI / 2))), h = dt / n, k = 4 / 3 * Math.tan(h / 4);
+    const pt = t => [cx + rx * Math.cos(t) * cp - ry * Math.sin(t) * sp, cy + rx * Math.cos(t) * sp + ry * Math.sin(t) * cp];
+    const dv = t => [-rx * Math.sin(t) * cp - ry * Math.cos(t) * sp, -rx * Math.sin(t) * sp + ry * Math.cos(t) * cp];
+    const segs = [];
+    for (let i = 0; i < n; i++) {
+      const a = t1 + h * i, b = a + h, pa = pt(a), pb = pt(b), da = dv(a), db = dv(b);
+      segs.push([pa, [pa[0] + k * da[0], pa[1] + k * da[1]], [pb[0] - k * db[0], pb[1] - k * db[1]], pb]);
+    }
+    if (segs.length) segs[segs.length - 1][3] = [x2, y2];
+    return segs;
+  }
+
+  // Path data -> list of subpaths, each {segs: [['L',p] | ['C',c1,c2,p]], start, closed}, local coords
+  function parsePathD(d) {
+    let i = 0; const s = d || '';
+    const ws = () => { while (i < s.length && /[\s,]/.test(s[i])) i++; };
+    const num = () => {
+      ws(); const m = /^[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/.exec(s.slice(i, i + 40));
+      if (!m) return null; i += m[0].length; return parseFloat(m[0]);
+    };
+    const flag = () => { ws(); const c = s[i]; if (c === '0' || c === '1') { i++; return c === '1'; } return null; };
+    const subs = []; let cur = null, cmd = null, x = 0, y = 0, sx = 0, sy = 0, lc = null, lq = null;
+    const start = (px, py) => { cur = { start: [px, py], segs: [], closed: false }; subs.push(cur); sx = px; sy = py; };
+    const line = (px, py) => { if (!cur) start(x, y); cur.segs.push(['L', [px, py]]); };
+    const cubic = (c1, c2, p) => { if (!cur) start(x, y); cur.segs.push(['C', c1, c2, p]); };
+    while (i < s.length) {
+      ws(); if (i >= s.length) break;
+      if (/[A-Za-z]/.test(s[i])) { cmd = s[i++]; if (cmd === 'Z' || cmd === 'z') { if (cur) { cur.closed = true; } x = sx; y = sy; cur = null; lc = lq = null; continue; } }
+      else if (cmd === null) break;
+      const rel = cmd === cmd.toLowerCase(), C = cmd.toUpperCase(), ox = rel ? x : 0, oy = rel ? y : 0;
+      const save = i;
+      if (C === 'M') {
+        const a = num(), b = num(); if (a === null || b === null) break;
+        x = ox + a; y = oy + b; start(x, y); cmd = rel ? 'l' : 'L'; lc = lq = null;
+      } else if (C === 'L') { const a = num(), b = num(); if (b === null) break; x = ox + a; y = oy + b; line(x, y); lc = lq = null; }
+      else if (C === 'H') { const a = num(); if (a === null) break; x = ox + a; line(x, y); lc = lq = null; }
+      else if (C === 'V') { const a = num(); if (a === null) break; y = oy + a; line(x, y); lc = lq = null; }
+      else if (C === 'C') {
+        const v = [num(), num(), num(), num(), num(), num()]; if (v[5] === null) break;
+        const c1 = [ox + v[0], oy + v[1]], c2 = [ox + v[2], oy + v[3]]; x = ox + v[4]; y = oy + v[5];
+        cubic(c1, c2, [x, y]); lc = c2; lq = null;
+      } else if (C === 'S') {
+        const v = [num(), num(), num(), num()]; if (v[3] === null) break;
+        const c1 = lc ? [2 * x - lc[0], 2 * y - lc[1]] : [x, y], c2 = [ox + v[0], oy + v[1]]; x = ox + v[2]; y = oy + v[3];
+        cubic(c1, c2, [x, y]); lc = c2; lq = null;
+      } else if (C === 'Q' || C === 'T') {
+        let q;
+        if (C === 'Q') { const v = [num(), num(), num(), num()]; if (v[3] === null) break; q = [ox + v[0], oy + v[1]]; var nx = ox + v[2], ny = oy + v[3]; }
+        else { const v = [num(), num()]; if (v[1] === null) break; q = lq ? [2 * x - lq[0], 2 * y - lq[1]] : [x, y]; nx = ox + v[0]; ny = oy + v[1]; }
+        cubic([x + 2 / 3 * (q[0] - x), y + 2 / 3 * (q[1] - y)], [nx + 2 / 3 * (q[0] - nx), ny + 2 / 3 * (q[1] - ny)], [nx, ny]);
+        x = nx; y = ny; lq = q; lc = null;
+      } else if (C === 'A') {
+        const rx = num(), ry = num(), rot = num(), fa = flag(), fs = flag(), a = num(), b = num();
+        if (b === null || fa === null || fs === null) break;
+        const nx2 = ox + a, ny2 = oy + b;
+        for (const sg of arcToCubics(x, y, rx, ry, rot * Math.PI / 180, fa, fs, nx2, ny2)) cubic(sg[1], sg[2], sg[3]);
+        x = nx2; y = ny2; lc = lq = null;
+      } else break;
+      if (i === save) break;
+    }
+    return subs;
+  }
+
+  // ------------------------------------------------------------------ SVG
+  const LEN = { mm: 1, cm: 10, in: 25.4, pt: 25.4 / 72, pc: 25.4 / 6, px: 25.4 / 96, '': 25.4 / 96 };
+  function parseLen(v) {
+    const m = /^\s*([-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?)\s*(mm|cm|in|pt|pc|px|%)?\s*$/.exec(v || '');
+    if (!m) return null; return { v: parseFloat(m[1]), u: m[2] || '' };
+  }
+  const SKIP = new Set(['defs', 'clipPath', 'mask', 'symbol', 'pattern', 'marker', 'metadata', 'title', 'desc', 'style', 'script', 'linearGradient', 'radialGradient', 'filter', 'foreignObject']);
+
+  function attrsOf(s) {
+    const a = {}; const re = /([\w:.-]+)\s*=\s*("([^"]*)"|'([^']*)')/g; let m;
+    while ((m = re.exec(s))) a[m[1]] = m[3] !== undefined ? m[3] : m[4];
+    if (a.style) for (const kv of a.style.split(';')) { const [k, v] = kv.split(':').map(x => x && x.trim()); if (k && v && !(k in a)) a[k] = v; }
+    return a;
+  }
+
+  function importSVG(text) {
+    const notes = [], out = [];
+    const body = text.replace(/<!--[\s\S]*?-->/g, '').replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, '').replace(/<\?[\s\S]*?\?>/g, '').replace(/<!DOCTYPE[^>]*>/gi, '');
+    const tagRe = /<(\/?)([\w:.-]+)([^>]*?)(\/?)>/g;
+    const stack = []; let m, skip = 0, rootSet = false, unitMM = 25.4 / 96, texts = 0, uses = 0, images = 0;
+    let base = I.slice();
+    const emit = (subs, M) => {
+      for (const sp of subs) {
+        const p0 = ap(M, sp.start), pts = [p0]; let last = p0;
+        for (const sg of sp.segs) {
+          if (sg[0] === 'L') { last = ap(M, sg[1]); pts.push(last); }
+          else { const c1 = ap(M, sg[1]), c2 = ap(M, sg[2]), p = ap(M, sg[3]); flatCubic(last, c1, c2, p, TOL, pts, 0); last = p; }
+        }
+        if (sp.closed && Math.hypot(pts[0][0] - last[0], pts[0][1] - last[1]) > 1e-9) pts.push(pts[0]);
+        if (pts.length > 1) out.push([pts.map(([x, y]) => [x, -y]), sp.closed || Math.hypot(pts[0][0] - last[0], pts[0][1] - last[1]) < 1e-6]);
+      }
+    };
+    const n = (a, k, d = 0) => { const L = parseLen(a[k]); return L ? L.v : d; };
+    while ((m = tagRe.exec(body))) {
+      const [, close, rawName, attrStr, self] = m, name = rawName.replace(/^svg:/, '');
+      if (close) { const top = stack.pop(); if (top && top.skip) skip--; continue; }
+      const a = attrsOf(attrStr);
+      const hidden = a.display === 'none' || a.visibility === 'hidden';
+      const isSkip = SKIP.has(name) || hidden;
+      const parentM = stack.length ? stack[stack.length - 1].M : base;
+      let M = mul(parentM, parseTransform(a.transform));
+      if (name === 'svg' && !rootSet) {
+        rootSet = true;
+        const W = parseLen(a.width), H = parseLen(a.height);
+        const vb = (a.viewBox || '').trim().split(/[\s,]+/).map(Number);
+        let sx = null, sy = null, tx = 0, ty = 0;
+        if (vb.length === 4 && vb[2] > 0 && vb[3] > 0) {
+          tx = -vb[0]; ty = -vb[1];
+          if (W && W.u !== '%' ) sx = W.v * LEN[W.u] / vb[2];
+          if (H && H.u !== '%') sy = H.v * LEN[H.u] / vb[3];
+          if (sx === null && sy !== null) sx = sy; if (sy === null && sx !== null) sy = sx;
+        }
+        if (sx === null) {
+          sx = sy = 25.4 / 96;
+          if (!W || !W.u || W.u === 'px' || W.u === '%') notes.push('SVG has no real-world size (mm or in), so it was read at 96 px per inch. Check the size, and use Scale if it is off (Illustrator files are often 72 per inch: scale 133.33%).');
+        }
+        unitMM = Math.sqrt(Math.abs(sx * sy));
+        base = [sx, 0, 0, sy, tx * sx, ty * sy];
+        M = mul(base, parseTransform(a.transform));
+      }
+      const entry = { M, skip: isSkip };
+      if (isSkip) skip++;
+      if (!self) stack.push(entry); else if (isSkip) skip--;
+      if (skip > 0 || isSkip) continue;
+      let subs = null;
+      if (name === 'path') subs = parsePathD(a.d);
+      else if (name === 'rect') {
+        const x = n(a, 'x'), y = n(a, 'y'), w = n(a, 'width'), h = n(a, 'height');
+        let rx = a.rx !== undefined ? n(a, 'rx') : (a.ry !== undefined ? n(a, 'ry') : 0), ry = a.ry !== undefined ? n(a, 'ry') : rx;
+        rx = Math.min(rx, w / 2); ry = Math.min(ry, h / 2);
+        if (w > 0 && h > 0) subs = parsePathD(rx > 0 || ry > 0
+          ? `M${x + rx},${y} H${x + w - rx} A${rx},${ry} 0 0 1 ${x + w},${y + ry} V${y + h - ry} A${rx},${ry} 0 0 1 ${x + w - rx},${y + h} H${x + rx} A${rx},${ry} 0 0 1 ${x},${y + h - ry} V${y + ry} A${rx},${ry} 0 0 1 ${x + rx},${y} Z`
+          : `M${x},${y} H${x + w} V${y + h} H${x} Z`);
+      } else if (name === 'circle' || name === 'ellipse') {
+        const cx = n(a, 'cx'), cy = n(a, 'cy'), rx = name === 'circle' ? n(a, 'r') : n(a, 'rx'), ry = name === 'circle' ? rx : n(a, 'ry');
+        if (rx > 0 && ry > 0) subs = parsePathD(`M${cx + rx},${cy} A${rx},${ry} 0 0 1 ${cx},${cy + ry} A${rx},${ry} 0 0 1 ${cx - rx},${cy} A${rx},${ry} 0 0 1 ${cx},${cy - ry} A${rx},${ry} 0 0 1 ${cx + rx},${cy} Z`);
+      } else if (name === 'line') subs = parsePathD(`M${n(a, 'x1')},${n(a, 'y1')} L${n(a, 'x2')},${n(a, 'y2')}`);
+      else if (name === 'polyline' || name === 'polygon') {
+        const v = (a.points || '').match(/[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g) || [];
+        if (v.length >= 4) subs = parsePathD('M' + v.join(' ') + (name === 'polygon' ? ' Z' : ''));
+      } else if (name === 'text' || name === 'tspan') { if (name === 'text') texts++; }
+      else if (name === 'use') uses++;
+      else if (name === 'image') images++;
+      if (subs) emit(subs, M);
+    }
+    if (texts) notes.push(`${texts} text item(s) were not cut. Convert text to paths (outlines) in your drawing program first.`);
+    if (uses) notes.push(`${uses} linked copy item(s) (<use>) were not cut. Unlink or expand them in your drawing program first.`);
+    if (images) notes.push(`${images} picture(s) inside the SVG were ignored. Only vector shapes are cut.`);
+    if (!rootSet) throw new Error('That file is not an SVG drawing.');
+    return { paths: out, units: 4, notes, kind: 'svg' };
+  }
+
+  // ------------------------------------------------------------------ STL (flat parts)
+  function stlTriangles(buf) {
+    const u8 = new Uint8Array(buf), dv = new DataView(buf);
+    const tris = [];
+    if (u8.length >= 84) {
+      const n = dv.getUint32(80, true);
+      if (84 + n * 50 === u8.length) {
+        for (let t = 0; t < n; t++) {
+          const o = 84 + t * 50 + 12, v = [];
+          for (let k = 0; k < 3; k++) v.push([dv.getFloat32(o + k * 12, true), dv.getFloat32(o + k * 12 + 4, true), dv.getFloat32(o + k * 12 + 8, true)]);
+          tris.push(v);
+        }
+        return tris;
+      }
+    }
+    const txt = new TextDecoder().decode(u8);
+    const re = /vertex\s+(\S+)\s+(\S+)\s+(\S+)/g; let m, cur = [];
+    while ((m = re.exec(txt))) { cur.push([+m[1], +m[2], +m[3]]); if (cur.length === 3) { tris.push(cur); cur = []; } }
+    if (!tris.length) throw new Error('That file is not an STL, or it has no triangles.');
+    return tris;
+  }
+
+  function importSTL(buf) {
+    const tris = stlTriangles(buf), notes = [];
+    const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+    for (const t of tris) for (const v of t) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], v[k]); mx[k] = Math.max(mx[k], v[k]); }
+    const ext = [0, 1, 2].map(k => mx[k] - mn[k]);
+    const ax = ext.indexOf(Math.min(...ext));                 // thickness axis
+    const u = (ax + 1) % 3, w = (ax + 2) % 3;                 // view from +axis, not mirrored
+    const top = mx[ax], eps = Math.max(1e-4, ext[ax] * 1e-4), q = 1e4;
+    const key = v => Math.round(v[u] * q) + ',' + Math.round(v[w] * q);
+    const edges = new Map(); let topTris = 0, slanted = 0, midFlat = 0;
+    for (const t of tris) {
+      const e1 = t[1].map((x, k) => x - t[0][k]), e2 = t[2].map((x, k) => x - t[0][k]);
+      const nrm = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+      const nl = Math.hypot(...nrm); if (nl < 1e-12) continue;
+      const along = Math.abs(nrm[ax]) / nl;
+      if (along > 1e-3 && along < 1 - 1e-3) slanted++;
+      if (!t.every(v => Math.abs(v[ax] - top) <= eps)) { if (along > 1 - 1e-3 && !t.every(v => Math.abs(v[ax] - mn[ax]) <= eps)) midFlat++; continue; }
+      topTris++;
+      for (let i = 0; i < 3; i++) {
+        const a = key(t[i]), b = key(t[(i + 1) % 3]); if (a === b) continue;
+        const k2 = a < b ? a + '|' + b : b + '|' + a;
+        const e = edges.get(k2); if (e) e.n++; else edges.set(k2, { n: 1, a: [t[i][u], t[i][w]], b: [t[(i + 1) % 3][u], t[(i + 1) % 3][w]], ka: a, kb: b });
+      }
+    }
+    if (!topTris) throw new Error('Could not find a flat top face in this STL. Only flat plate parts can be cut.');
+    // boundary edges appear once; chain them into loops
+    const adj = new Map(), bnd = [];
+    for (const e of edges.values()) if (e.n === 1) bnd.push(e);
+    for (const e of bnd) { for (const k of [e.ka, e.kb]) { if (!adj.has(k)) adj.set(k, []); adj.get(k).push(e); } }
+    const used = new Set(), paths = [];
+    for (const e0 of bnd) {
+      if (used.has(e0)) continue;
+      used.add(e0); const pts = [e0.a, e0.b]; let endK = e0.kb; const startK = e0.ka;
+      for (let guard = 0; guard < bnd.length && endK !== startK; guard++) {
+        const nx = (adj.get(endK) || []).find(e => !used.has(e)); if (!nx) break;
+        used.add(nx);
+        if (nx.ka === endK) { pts.push(nx.b); endK = nx.kb; } else { pts.push(nx.a); endK = nx.ka; }
+      }
+      const closed = endK === startK;
+      if (closed) pts[pts.length - 1] = pts[0];
+      paths.push([pts, closed]);
+    }
+    notes.push(`STL files have no units; read as millimetres (${ext[u].toFixed(1)} x ${ext[w].toFixed(1)}, ${ext[ax].toFixed(2)} thick). If the size is wrong, set Drawing units to Inches.`);
+    if (slanted || midFlat || ext[ax] > 0.2 * Math.min(ext[u], ext[w])) notes.push('This STL is not a plain flat plate (it has slopes, bends or steps). Only the outline of its top face is cut - check it in the sim.');
+    return { paths, units: 4, notes, kind: 'stl', thickness: ext[ax] };
+  }
+
+  // ------------------------------------------------------------------ entry: pick by name/content
+  function detectKind(name, firstBytes) {
+    const ext = (name.split('.').pop() || '').toLowerCase();
+    if (ext === 'svg' || ext === 'stl' || ext === 'dxf') return ext;
+    if (['gcode', 'nc', 'tap', 'ngc', 'cnc', 'gc'].includes(ext)) return 'gcode';
+    const head = firstBytes || '';
+    if (/<svg[\s>]/i.test(head)) return 'svg';
+    if (/^\s*solid\s/i.test(head) && /facet/i.test(head)) return 'stl';
+    if (/^\s*0\s*[\r\n]+\s*SECTION/.test(head)) return 'dxf';
+    if (root.TDSGcode ? root.TDSGcode.looksLikeGcode(head) : /^\s*(N\d+\s*)?G\d/im.test(head)) return 'gcode';
+    return null;
+  }
+
+  const api = { importSVG, importSTL, detectKind, parsePathD, parseTransform };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.TDSImport = api;
+})(typeof self !== 'undefined' ? self : this);
+</script>
+<script>/* Copyright (c) 2026 Mike Edwards. All rights reserved. See LICENSE. */
+/* TDS plasma G-code editor: open an existing plasma program, preview it, scale / rotate it,
+ * re-zero it to the corner, and optionally swap the cut feed and pierce delay.
+ * Everything else in the file (probe, heights, comments, M-codes) is kept as is.
+ * Works in a browser or in Node, no dependencies.
+ */
+(function (root) {
+  'use strict';
+  const NUM = /^[-+]?(\d+\.?\d*|\.\d+)$/;
+  const NOXY = new Set([10, 28, 30, 53, 92]);          // G-codes whose X/Y are not part positions
+
+  // split a line into code words and the comment part (kept verbatim)
+  function splitLine(raw) {
+    let code = '', cmt = '', depth = 0;
+    for (let i = 0; i < raw.length; i++) {
+      const c = raw[i];
+      if (depth === 0 && c === ';') { cmt += raw.slice(i); break; }
+      if (c === '(') depth++;
+      if (depth > 0) cmt += c; else code += c;
+      if (c === ')' && depth > 0) depth--;
+    }
+    const words = [];
+    const re = /([A-Za-z])\s*([-+]?(?:\d+\.?\d*|\.\d+))/g; let m;
+    while ((m = re.exec(code))) words.push({ L: m[1].toUpperCase(), v: parseFloat(m[2]), raw: m[0] });
+    return { words, cmt, code };
+  }
+
+  function arcPoints(x0, y0, x1, y1, cx, cy, cw, n) {
+    let a0 = Math.atan2(y0 - cy, x0 - cx), a1 = Math.atan2(y1 - cy, x1 - cx);
+    const r = Math.hypot(x0 - cx, y0 - cy);
+    if (cw) { while (a1 >= a0 - 1e-12) a1 -= 2 * Math.PI; } else { while (a1 <= a0 + 1e-12) a1 += 2 * Math.PI; }
+    if (Math.hypot(x1 - x0, y1 - y0) < 1e-9) a1 = a0 + (cw ? -2 : 2) * Math.PI;   // full circle
+    const sweep = a1 - a0, k = n || Math.max(4, Math.ceil(Math.abs(sweep) * Math.max(r, 1) / 2));
+    const pts = [];
+    for (let i = 1; i <= k; i++) { const a = a0 + sweep * i / k; pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
+    pts[pts.length - 1] = [x1, y1];
+    return { pts, len: Math.abs(sweep) * r };
+  }
+  function arcCenter(x0, y0, x1, y1, w, cw) {
+    if (w.I !== undefined || w.J !== undefined) return [x0 + (w.I || 0), y0 + (w.J || 0)];
+    if (w.R === undefined) return null;
+    const R = w.R, dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy);
+    if (d < 1e-12) return null;
+    const h = Math.sqrt(Math.max(0, R * R - d * d / 4)), sgn = (cw ? 1 : -1) * (R < 0 ? -1 : 1);
+    return [x0 + dx / 2 + sgn * h * dy / d, y0 + dy / 2 - sgn * h * dx / d];
+  }
+
+  // What turns the torch on and off. M3 and M5, except in the formats from posts.js that use other codes.
+  const isTorchmate = head => /^\s*G7[01]\b/m.test(head) && /^\s*M64\b/m.test(head);      // .gm files carry no notes
+  function torchCodes(lines) {
+    const head = lines.slice(0, 60).join('\n'), f = (/^\s*[(;]\s*FORMAT (\w+) - for /m.exec(head) || [])[1], has = (w, L, v) => w.some(x => x.L === L && x.v === v);
+    if (f === 'avid') return [w => has(w, 'M', 62) && has(w, 'P', 3), w => has(w, 'M', 63) && has(w, 'P', 3)];
+    if (f === 'tormach') return [w => has(w, 'G', 16), w => has(w, 'M', 205)];
+    if (f === 'wincnc') return [w => has(w, 'M', 61), w => has(w, 'M', 62)];
+    if (f === 'torchmate4') return [(w, raw) => has(w, 'M', 50) || /^\(TORCH ON/.test(raw), (w, raw) => has(w, 'M', 51) || /^\(TORCH OFF/.test(raw)];
+    if (isTorchmate(head)) return [w => has(w, 'M', 64), w => has(w, 'M', 65)];
+    return [w => has(w, 'M', 3) || has(w, 'M', 4), w => has(w, 'M', 5)];
+  }
+
+  // Walk the program. onMove(type, x0, y0, x1, y1, words, torch, cw) for every XY move (program units).
+  function walk(lines, cb) {
+    let x = 0, y = 0, mode = 1, abs = true, torch = false, inch = false, feed = 0;
+    const [isOn, isOff] = torchCodes(lines);
+    lines.forEach((raw, idx) => {
+      const { words } = splitLine(raw);
+      const on = isOn(words, raw), off = isOff(words, raw);
+      if (!words.length && !on && !off) { cb.line && cb.line(idx, null); return; }
+      const g = words.filter(w => w.L === 'G').map(w => w.v);
+      for (const v of g) {
+        if (v === 0 || v === 1 || v === 2 || v === 3) mode = v;
+        if (v === 90) abs = true; if (v === 91) abs = false;
+        if (v === 20 || v === 70) inch = true; if (v === 21 || v === 71) inch = false;
+        if (v === 38.2 || v === 38.3 || v === 38.4 || v === 38.5) mode = -1;   // probe: not an XY move
+      }
+      const M = words.filter(w => w.L === 'M').map(w => w.v);
+      const W = {}; for (const w of words) if (!(w.L in W)) W[w.L] = w.v;
+      if ('F' in W) feed = W.F;
+      const special = g.some(v => NOXY.has(Math.floor(v)) || (v >= 38 && v < 39));
+      let move = null;
+      if (('X' in W || 'Y' in W) && !special && mode >= 0) {
+        const nx = 'X' in W ? (abs ? W.X : x + W.X) : x, ny = 'Y' in W ? (abs ? W.Y : y + W.Y) : y;
+        move = { x0: x, y0: y, x1: nx, y1: ny, mode, torch, feed };
+        x = nx; y = ny;
+      }
+      cb.line && cb.line(idx, { words, W, g, M, on, off, move, abs, inch, special, torchBefore: torch });
+      if (on) { torch = true; cb.pierce && cb.pierce(x, y, inch); }
+      if (off) torch = false;
+    });
+  }
+
+  // Cut blocks: each torch-on stretch (M3..M5) with its line range and cut polyline (program units).
+  function blocks(lines) {
+    const B = []; let cur = null, prevEnd = -1, firstXY = -1;
+    walk(lines, {
+      line: (i, L) => {
+        if (!L) return;
+        if (firstXY < 0 && L.move) firstXY = i;
+        if (L.on) cur = { start: prevEnd + 1, m3: i, pts: [], arcs: [] };
+        const m = L.move;
+        if (cur && m && m.torch) {
+          if (!cur.pts.length) cur.pts.push([m.x0, m.y0]);
+          if (m.mode === 2 || m.mode === 3) {
+            const ctr = arcCenter(m.x0, m.y0, m.x1, m.y1, L.W, m.mode === 2);
+            if (ctr) { for (const p of arcPoints(m.x0, m.y0, m.x1, m.y1, ctr[0], ctr[1], m.mode === 2, 24).pts) cur.pts.push(p); return; }
+          }
+          cur.pts.push([m.x1, m.y1]);
+        }
+        if (cur && L.off) { cur.end = i; B.push(cur); prevEnd = i; cur = null; }
+      },
+    });
+    if (B.length) B[0].start = Math.max(0, Math.min(B[0].m3, firstXY >= 0 ? firstXY : B[0].m3));
+    // containment: a block is a hole if an odd number of other blocks' outlines contain it
+    const area = p => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return Math.abs(a / 2); };
+    const inside = (pt, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [x1, y1] = poly[i], [x2, y2] = poly[j]; if ((y1 > pt[1]) !== (y2 > pt[1]) && pt[0] < (x2 - x1) * (pt[1] - y1) / (y2 - y1) + x1) c = !c; } return c; };
+    const mid = p => p[Math.floor(p.length / 2)] || p[0];
+    for (const b of B) b.A = area(b.pts);
+    for (const b of B) {
+      const probe = mid(b.pts);
+      const cont = B.filter(o => o !== b && o.A > b.A && inside(probe, o.pts));
+      b.depth = cont.length;
+      b.ownerB = cont.length ? cont.reduce((x, y) => (y.A < x.A ? y : x)) : null;
+    }
+    let pid = 0;
+    for (const b of B) if (b.depth % 2 === 0) b.pid = pid++;
+    for (const b of B) if (b.depth % 2 === 1) b.pid = b.ownerB ? b.ownerB.pid : null;
+    return B;
+  }
+
+  // Keep only the picked parts: header + their blocks + footer. Adds a safe-height rapid if the first block was dropped.
+  // Langmuir FireControl programs start with a version code, e.g. (v1.6-af)
+  const isFireControl = text => /^\s*\(v\d+(\.\d+)?-\w+\)/i.test(text);
+
+  // Formats where Z zero isn't known until the first touch-off: FireControl, and the other tables' files from posts.js
+  const marked = text => /^\s*[(;]\s*FORMAT \w+ - for /m.test(text.slice(0, 1500));
+  const zUnknown = text => isFireControl(text) || marked(text) || zeroThenProbe(text);
+  // The same files saved with comments off: Z is zeroed where the torch is, then probed, with no Z move before that
+  const zeroThenProbe = text => {
+    let zeroed = false;
+    for (const l of text.split(/\r\n|\r|\n/)) {
+      const c = l.replace(/\([^)]*\)|;.*/g, '').trim().toUpperCase();
+      if (/^(G10 L20 P0|G92) Z0$/.test(c)) zeroed = true;
+      else if (/^(G38\.\d|G31|G28\.1)\b/.test(c)) return zeroed;
+      else if (/Z/.test(c) && !/^G53\b/.test(c) || /^M0?3\b/.test(c)) return false;
+    }
+    return false;
+  };
+  const note = (text, s) => (/^\s*;/.test(text) ? '; ' + s : '(' + s + ')');     // a file that starts with ; comments gets ; comments
+
+  function keepParts(text, keep) {
+    const lines = text.split(/\r\n|\r|\n/), B = blocks(lines), K = new Set(keep);
+    const kept = B.filter(b => K.has(b.pid));
+    if (!kept.length) throw new Error('The picked part is no longer there. Tap Show all.');
+    let safeZ = null;
+    walk(lines, { line: (i, L) => { if (L && L.g.includes(0) && !L.special && L.W.Z !== undefined && (safeZ === null || L.W.Z > safeZ)) safeZ = L.W.Z; } });
+    const noZ = zUnknown(text); if (noZ) safeZ = null;      // Z zero isn't known until the first touch-off, so no Z move before that
+    const out = lines.slice(0, B[0].start);
+    if (kept[0] !== B[0] && safeZ !== null) out.push('G0 Z' + safeZ + ' (safe height - parts left out)');
+    // the first M3 often carries the S word (M3 S1000) and later ones don't: carry it over if that block was dropped
+    const s0 = (splitLine(lines[B[0].m3]).words.find(w => w.L === 'S') || {}).v;
+    for (const b of kept) {
+      const seg = lines.slice(b.start, b.end + 1);
+      if (noZ && b === kept[0] && kept[0] !== B[0])      // drop the lift left over from the cut before it
+        while (seg.length && !splitLine(seg[0]).words.some(w => w.L === 'X' || w.L === 'Y' || (w.L === 'M' && !marked(text)))) seg.shift();
+      if (b === kept[0] && kept[0] !== B[0] && s0 !== undefined) {
+        const k = b.m3 - b.start - (b.end + 1 - b.start - seg.length), w = splitLine(seg[k]).words;
+        if (!w.some(x => x.L === 'S')) seg[k] = seg[k].replace(/M0*[34](?![\d.])/i, m => m + ' S' + s0);
+      }
+      out.push(...seg);
+    }
+    out.push(...lines.slice(B[B.length - 1].end + 1));
+    return { text: out.join('\n'), kept: kept.map(b => B.indexOf(b)), total: B.length };
+  }
+
+  // Remove all Z motion: probing (G38.x), Z zeroing (G10 L20/G92 with Z), machine-Z moves (G53), and Z words.
+  // The torch just turns on and off at the cut height the torch is already at.
+  function stripZ(text) {
+    const out = []; let removed = 0;
+    for (const raw of text.split(/\r\n|\r|\n/)) {
+      const sp = splitLine(raw);
+      if (!sp.words.length) { out.push(raw); continue; }
+      const g = sp.words.filter(w => w.L === 'G').map(w => w.v);
+      const hasZ = sp.words.some(w => w.L === 'Z');
+      if (g.some(v => v >= 38 && v < 39) || (hasZ && g.some(v => v === 53 || v === 10 || v === 92 || v === 28 || v === 30 || v === 31 || v === 28.1))) { removed++; continue; }
+      if (sp.words.some(w => w.L === 'H' && w.v === 1)) { removed++; continue; }   // FireControl: height control on = Z motion
+      if (!hasZ) { out.push(raw); continue; }
+      const words = sp.words.filter(w => w.L !== 'Z');
+      removed++;
+      if (!words.some(w => w.L !== 'G' && w.L !== 'N')) continue;      // nothing left but the motion word
+      out.push(words.map(w => w.raw.replace(/\s+/g, '')).join(' ') + (sp.cmt ? '  ' + sp.cmt.replace(/^;?\s*force position after probe and move to pierceheight/, '').trim() : '').replace(/\s+$/, ''));
+    }
+    const i = out.findIndex(l => l.trim());
+    out.splice(i + 1, 0, note(text, 'Z moves removed by TDS Plasma app: no probing, no height moves - torch on/off only'));
+    return { text: out.join('\n'), removed };
+  }
+
+  const fmt = (v, inch) => { const s = v.toFixed(inch ? 4 : 3).replace(/0+$/, '').replace(/\.$/, ''); return s === '-0' ? '0' : s; };
+
+  // opts: scale, rotate (deg CCW), margin (mm), feed (mm/min, optional), pierce (s, optional), name
+  function transform(text, opts) {
+    const o = Object.assign({ scale: 1, rotate: 0, margin: 1 }, opts || {});
+    let keptIdx = null;
+    if (o.keep && o.keep.length) { const k = keepParts(text, o.keep); text = k.text; keptIdx = k.kept; }
+    const lines = text.split(/\r\n|\r|\n/);
+    const warn = [];
+    const th = o.rotate * Math.PI / 180, c = Math.cos(th) * o.scale, s = Math.sin(th) * o.scale;
+    const R = (px, py) => [c * px - s * py, s * px + c * py];
+    // pass 1: bounds of the transformed cut path (+ pierce points), units, sanity
+    let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity, inchSeen = null, relSeen = false, cuts = 0, specialXY = 0;
+    const grow = p => { minx = Math.min(minx, p[0]); maxx = Math.max(maxx, p[0]); miny = Math.min(miny, p[1]); maxy = Math.max(maxy, p[1]); };
+    walk(lines, {
+      line: (i, L) => {
+        if (!L) return;
+        if (inchSeen === null && L.g.some(v => v === 20 || v === 21 || v === 70 || v === 71)) inchSeen = L.inch;
+        if (!L.abs && L.move) relSeen = true;
+        if (L.special && ('X' in L.W || 'Y' in L.W)) specialXY++;
+        const m = L.move; if (!m || !m.torch || m.mode === 0) return;
+        cuts++;
+        grow(R(m.x0, m.y0)); grow(R(m.x1, m.y1));
+        if (m.mode === 2 || m.mode === 3) {
+          const ctr = arcCenter(m.x0, m.y0, m.x1, m.y1, L.W, m.mode === 2);
+          if (ctr) for (const p of arcPoints(m.x0, m.y0, m.x1, m.y1, ctr[0], ctr[1], m.mode === 2, 36).pts) grow(R(p[0], p[1]));
+        }
+      },
+      pierce: (x, y) => grow(R(x, y)),
+    });
+    if (!cuts) throw new Error('No cutting moves found (nothing between torch on and torch off). Is this a plasma program?');
+    if (relSeen) throw new Error('This program uses incremental moves (G91). Only absolute programs (G90) can be edited.');
+    const inch = !!inchSeen, U = inch ? 25.4 : 1;
+    if (specialXY) warn.push(`${specialXY} line(s) with machine or offset moves (G53/G28/G10/G92) were left unchanged.`);
+    const mg = o.margin / U, tx = mg - minx, ty = mg - miny;
+    const T = (px, py) => { const p = R(px, py); return [p[0] + tx, p[1] + ty]; };
+    // pass 2: rewrite
+    const out = [], feedOut = o.feed ? (inch ? o.feed / 25.4 : o.feed) : null;
+    let feedChanged = 0, pierceChanged = 0;
+    walk(lines, {
+      line: (i, L) => {
+        const raw = lines[i];
+        if (!L) { out.push(raw); return; }
+        const sp = splitLine(raw);
+        let words = sp.words.map(w => ({ L: w.L, v: w.v }));
+        const m = L.move;
+        if (m) {
+          const park = m.mode === 0 && Math.abs(m.x1) < 1e-9 && Math.abs(m.y1) < 1e-9 && !m.torch;
+          const p = park ? [0, 0] : T(m.x1, m.y1);
+          const setW = (Lt, v, after) => {
+            const w = words.find(q => q.L === Lt);
+            if (w) w.v = v;
+            else { const k = words.findIndex(q => q.L === after); words.splice(k >= 0 ? k + 1 : words.length, 0, { L: Lt, v }); }
+          };
+          setW('X', p[0], 'G'); setW('Y', p[1], 'X');
+          if (m.mode === 2 || m.mode === 3) {
+            if ('I' in L.W || 'J' in L.W) {
+              const ij = R(L.W.I || 0, L.W.J || 0);
+              setW('I', ij[0], 'Y'); setW('J', ij[1], 'I');
+            } else if ('R' in L.W) setW('R', L.W.R * o.scale, 'Y');
+          }
+        }
+        if (feedOut && L.torchBefore && L.W.F !== undefined && L.g.every(v => v !== 0) && !L.M.includes(667)) {
+          const w = words.find(q => q.L === 'F'); w.v = feedOut; feedChanged++;
+        }
+        if (o.pierce && L.g.includes(4)) { const w = words.find(q => q.L === 'P'); if (w) { w.v = o.pierce; pierceChanged++; } }
+        // rebuild the code part only if something changed; keep comments where they were
+        const changed = words.some((w, k) => !sp.words[k] || sp.words[k].L !== w.L || Math.abs(sp.words[k].v - w.v) > 1e-12) || words.length !== sp.words.length;
+        if (!changed) { out.push(raw); return; }
+        const code = words.map(w => w.L + (['G', 'M', 'N', 'T'].includes(w.L) ? String(w.v) : w.L === 'F' ? String(Math.round(w.v * (inch ? 100 : 1)) / (inch ? 100 : 1)) : fmt(w.v, inch && w.L !== 'P'))).join(' ');
+        const cmt = sp.cmt ? (sp.cmt.startsWith(';') ? '  ' + sp.cmt : ' ' + sp.cmt) : '';
+        out.push(code + cmt);
+      },
+    });
+    // a cut move without F on the M3 line keeps the old modal feed: also replace F on the first G1 after a pierce
+    if (feedOut && !feedChanged) warn.push('No cut feed (F on a G1 after torch on) was found to replace; the file\'s feeds were kept.');
+    if (o.pierce && !pierceChanged) warn.push('No pierce delay (G4 P..) was found to replace.');
+    if (o.scale !== 1) warn.push(`Scaled ${+(o.scale * 100).toFixed(2)}%: the kerf allowance already in this file was scaled too, so parts come out about ${Math.abs((o.scale - 1) * 0.55).toFixed(2)} mm per side ${o.scale > 1 ? 'big' : 'small'} (with a 1.1 mm kerf). Re-make it from the drawing if that matters.`);
+    if ((o.scale !== 1 || o.rotate) && !isTorchmate(text.slice(0, 1500))) out.splice(out.findIndex(l => l.trim()) + 1, 0, isFireControl(text)
+      || zUnknown(text) ? note(text, `Edited, scaled ${+(o.scale * 100).toFixed(2)} percent, rotated ${+o.rotate.toFixed(2)} deg`)
+      : `(Edited by TDS Plasma app: scaled ${+(o.scale * 100).toFixed(2)}%, rotated ${+o.rotate.toFixed(2)} deg, re-zeroed)`);
+    if (feedChanged && isFireControl(text)) {     // FireControl reads the top cut speed from the last line
+      const k = out.findIndex(l => /^\s*\(PS[\d.]+\)\s*$/i.test(l));
+      if (k >= 0) out[k] = `(PS${Math.max(1, Math.round(feedOut))})`;
+    }
+    const gcode = out.join('\n').replace(/\n*$/, '\n');
+    const sim = simulate(gcode);
+    if (o.limit) {
+      if (sim.W > o.limit[0] + 0.01 || sim.H > o.limit[1] + 0.01) warn.push(`Layout is ${(sim.W / 25.4).toFixed(1)} x ${(sim.H / 25.4).toFixed(1)} in - bigger than the ${+(o.limit[0] / 25.4).toFixed(2)} x ${+(o.limit[1] / 25.4).toFixed(2)} in table.`);
+    } else if (sim.W > 60 * 25.4 || sim.H > 60 * 25.4) warn.push(`Layout is ${(sim.W / 25.4).toFixed(1)} x ${(sim.H / 25.4).toFixed(1)} in - bigger than the 60 x 60 table.`);
+    // parts in output coordinates (mm), for tap-to-pick
+    const U2 = inch ? 25.4 : 1, B = blocks(gcode.split('\n'));
+    const parts = B.filter(b => b.depth % 2 === 0).map(b => ({ pid: b.pid, p: b.pts.map(q => [q[0] * U2, q[1] * U2]) }));
+    const holes = B.filter(b => b.depth % 2 === 1).length;
+    return { gcode, sim, warnings: warn, inch, W: sim.W, H: sim.H, partW: sim.partW, partH: sim.partH, feedChanged, pierceChanged,
+      parts, nParts: parts.length, nHoles: holes, keptIdx };
+  }
+
+  // Backplot in mm: cuts/rapids as segments, pierces, time, checks. Handles G2/G3 and G20.
+  function simulate(gcode) {
+    const lines = gcode.split('\n');
+    const cuts = [], rapids = [], pierces = [], issues = [];
+    let cut = 0, tc = 0, tr = 0, td = 0, minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
+    let feed = 0;
+    const grow = (x, y) => { minx = Math.min(minx, x); maxx = Math.max(maxx, x); miny = Math.min(miny, y); maxy = Math.max(maxy, y); };
+    walk(lines, {
+      line: (i, L) => {
+        if (!L) return;
+        const U = L.inch ? 25.4 : 1;
+        if (L.W.F !== undefined) feed = L.W.F * U;
+        if (L.g.includes(4) && L.W.P !== undefined) td += L.W.P;
+        const m = L.move; if (!m) return;
+        const x0 = m.x0 * U, y0 = m.y0 * U, x1 = m.x1 * U, y1 = m.y1 * U, d = Math.hypot(x1 - x0, y1 - y0);
+        if (m.mode === 0) {
+          if (m.torch && d > 0) issues.push(`line ${i + 1}: rapid with torch ON`);
+          if (d > 0) rapids.push([x0, y0, x1, y1]); tr += d / 8000 * 60; return;
+        }
+        if (!m.torch && d > 0) issues.push(`line ${i + 1}: feed move with torch OFF`);
+        let segs = [[x0, y0, x1, y1]], len = d;
+        if (m.mode === 2 || m.mode === 3) {
+          const ctr = arcCenter(m.x0, m.y0, m.x1, m.y1, L.W, m.mode === 2);
+          if (ctr) {
+            const a = arcPoints(x0, y0, x1, y1, ctr[0] * U, ctr[1] * U, m.mode === 2);
+            segs = []; let px = x0, py = y0;
+            for (const p of a.pts) { segs.push([px, py, p[0], p[1]]); px = p[0]; py = p[1]; }
+            len = a.len;
+          }
+        }
+        if (m.torch) { for (const sg of segs) { cuts.push(sg); grow(sg[0], sg[1]); grow(sg[2], sg[3]); } cut += len; }
+        tc += len / Math.max(feed, 1) * 60;
+      },
+      pierce: (x, y, inch) => { const U = inch ? 25.4 : 1; pierces.push([x * U, y * U]); grow(x * U, y * U); },
+    });
+    if (!isFinite(minx)) { minx = miny = 0; maxx = maxy = 1; }
+    return { cuts, rapids, pierces, issues, cutIn: cut / 25.4, min: (tc + tr + td) / 60,
+      W: Math.max(maxx, 1), H: Math.max(maxy, 1), partW: maxx - minx, partH: maxy - miny, minx, miny };
+  }
+
+  function looksLikeGcode(head) {
+    const lines = head.split(/\r?\n/).slice(0, 80);
+    const g = lines.filter(l => /^\s*(N\d+\s*)?[GM]\d/i.test(l) || /^\s*[XY][-+.\d]/i.test(l)).length;
+    return g >= 3;
+  }
+
+  const api = { transform, simulate, looksLikeGcode, splitLine, blocks, keepParts, stripZ, isFireControl };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.TDSGcode = api;
+})(typeof self !== 'undefined' ? self : this);
+</script>
+<script>/* Copyright (c) 2026 Mike Edwards. All rights reserved. See LICENSE. */
+/* TDS plasma shape library: simple parametric parts, sizes in inches.
+ * make(kind, params) -> { paths: [[points_mm, closed]], units: 4, notes: [], kind: 'shape' }
+ */
+(function (root) {
+  'use strict';
+  const IN = 25.4, TAU = Math.PI * 2;
+
+  const SHAPES = {
+    gear: { label: 'Gear', fields: [['od', 'Outside diameter', 4], ['teeth', 'Teeth', 16, 1], ['hole', 'Center hole', 1]] },
+    square: { label: 'Square', fields: [['size', 'Side', 4], ['r', 'Corner radius', 0], ['hole', 'Center hole', 0]] },
+    rectangle: { label: 'Rectangle', fields: [['w', 'Width', 6], ['h', 'Height', 3], ['r', 'Corner radius', 0.25], ['hole', 'Center hole', 0]] },
+    circle: { label: 'Circle', fields: [['d', 'Diameter', 4], ['hole', 'Center hole', 0]] },
+    star: { label: 'Star', fields: [['d', 'Point-to-point diameter', 5], ['points', 'Points', 5, 1], ['inner', 'Inner size (%)', 45, 1], ['hole', 'Center hole', 0]] },
+  };
+
+  const close = p => (p.push(p[0].slice()), p);
+  function circle(r, cx = 0, cy = 0) {
+    const n = Math.max(48, Math.ceil(TAU * r / 0.5)), p = [];
+    for (let i = 0; i < n; i++) p.push([cx + r * Math.cos(TAU * i / n), cy + r * Math.sin(TAU * i / n)]);
+    return close(p);
+  }
+  function roundRect(w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2 - 1e-6, h / 2 - 1e-6));
+    if (r <= 0) return close([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]]);
+    const p = [], seg = Math.max(8, Math.ceil(Math.PI / 2 * r / 0.5));
+    const corners = [[w / 2 - r, -h / 2 + r, -Math.PI / 2], [w / 2 - r, h / 2 - r, 0], [-w / 2 + r, h / 2 - r, Math.PI / 2], [-w / 2 + r, -h / 2 + r, Math.PI]];
+    for (const [cx, cy, a0] of corners) for (let i = 0; i <= seg; i++) { const a = a0 + Math.PI / 2 * i / seg; p.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
+    return close(p);
+  }
+  // Spur gear with involute flanks (20 deg pressure angle), sized by outside diameter.
+  function gear(od, z) {
+    z = Math.max(6, Math.round(z));
+    const m = od / (z + 2), rp = m * z / 2, ra = rp + m, rf = Math.max(rp - 1.25 * m, m * 0.5);
+    const rb = rp * Math.cos(20 * Math.PI / 180);
+    const inv = a => Math.tan(a) - a;
+    const half = Math.PI / (2 * z) + inv(Math.acos(rb / rp));       // half tooth angle at the base circle
+    const flank = [], N = 8, r0 = Math.max(rb, rf);
+    for (let i = 0; i <= N; i++) {
+      const r = r0 + (ra - r0) * i / N, a = Math.acos(Math.min(1, rb / r));
+      flank.push([r, Math.max(0.002, half - inv(a))]);                                // (radius, angle offset from tooth center)
+    }
+    const p = [], step = TAU / z;
+    for (let k = 0; k < z; k++) {
+      const c = k * step;
+      const pt = (r, a) => [r * Math.cos(a), r * Math.sin(a)];
+      p.push(pt(rf, c - step / 2 + 0.0001));                         // root, between teeth
+      p.push(pt(rf, c - flank[0][1]));
+      for (const [r, off] of flank) p.push(pt(r, c - off));          // rising flank
+      const tipA = flank[N][1], tn = 4;
+      for (let i = 1; i < tn; i++) p.push(pt(ra, c - tipA + 2 * tipA * i / tn));   // tip land
+      for (let i = N; i >= 0; i--) p.push(pt(flank[i][0], c + flank[i][1]));       // falling flank
+      p.push(pt(rf, c + flank[0][1]));
+      p.push(pt(rf, c + step / 2 - 0.0001));
+    }
+    return close(p);
+  }
+  function star(d, n, innerPct) {
+    n = Math.max(3, Math.round(n));
+    const ro = d / 2, ri = ro * Math.max(5, Math.min(95, innerPct)) / 100, p = [];
+    for (let i = 0; i < 2 * n; i++) { const a = Math.PI / 2 + Math.PI * i / n, r = i % 2 ? ri : ro; p.push([r * Math.cos(a), r * Math.sin(a)]); }
+    return close(p);
+  }
+
+  function make(kind, prm) {
+    const S = SHAPES[kind]; if (!S) throw new Error('Unknown shape');
+    const v = {}; for (const [k, , d] of S.fields) { const x = parseFloat(prm && prm[k]); v[k] = isFinite(x) ? x : d; }
+    const notes = [], mm = x => x * IN;
+    let outer, size;
+    switch (kind) {
+      case 'gear': outer = gear(mm(v.od), v.teeth); size = v.od; break;
+      case 'square': outer = roundRect(mm(v.size), mm(v.size), mm(v.r)); size = v.size; break;
+      case 'rectangle': outer = roundRect(mm(v.w), mm(v.h), mm(v.r)); size = Math.min(v.w, v.h); break;
+      case 'circle': outer = circle(mm(v.d) / 2); size = v.d; break;
+      case 'star': outer = star(mm(v.d), v.points, v.inner); size = v.d * v.inner / 100; break;
+    }
+    if (!(size > 0)) throw new Error('Sizes must be bigger than zero.');
+    const paths = [[outer, true]];
+    if (v.hole > 0) {
+      if (v.hole >= size * 0.95) notes.push('The center hole is as big as the part, so it was left out.');
+      else paths.push([circle(mm(v.hole) / 2), true]);
+    }
+    return { paths, units: 4, notes, kind: 'shape', shape: kind, values: v };
+  }
+
+  const api = { SHAPES, make };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.TDSShapes = api;
+})(typeof self !== 'undefined' ? self : this);
+</script>
+<script>/* Copyright (c) 2026 Mike Edwards. All rights reserved. See LICENSE. */
+/* Words and rules for the Test cut screen and the How to page. Short and plain on purpose. */
+(function (root) {
+  'use strict';
+  const posts = () => (root.TDSPosts || {}).PRESETS || {};
+  const ctl = t => (t === 'langmuir' ? 'FireControl' : posts()[t] ? posts()[t].soft : 'OpenBuilds CONTROL');
+
+  function testSteps(table, amps) {
+    const lm = table === 'langmuir';
+    return [
+      'Find a clean, flat spot about 4 x 4 in, with no old cuts in it.',
+      'Clamp the ground to the sheet itself, on bare metal.',
+      amps ? `Set the cutter to about ${amps} amps.` : 'Set the cutter amps for this metal.',
+      `Open the test file in ${ctl(table)}.`,
+      'Raise the torch clear of the sheet.',
+      lm ? 'Move the torch to the lower left of the clean spot and zero X and Y.' : 'Move the torch about 1/4 in inside the lower left of the clean spot and zero X and Y.',
+      ...(lm ? ['Turn THC off in FireControl, if the table has it.'] : []),
+      'Turn the cutter power off and run it once. It still touches the metal, so watch it.',
+      'Put on your shade and gloves, and clear anything that burns. Turn the cutter on and cut it.',
+    ];
+  }
+
+  // What the cut looked like, and what to do. Slag signs and 'too fast / too slow' follow Hypertherm's cut quality guide.
+  const results = [
+    { id: 'good', t: 'It cut good', s: 'Clean edge, dropped out, right size' },
+    { id: 'start', t: "The start didn't cut through", s: 'The rest of the line is fine', pierce: true, check: ['Ground clamp on bare metal, on the sheet'] },
+    { id: 'through', t: "It didn't cut through", s: 'Most of the line, or sparks blowing back up', feed: 0.9, check: ['Ground clamp on bare metal, on the sheet', 'Amps are set for this metal', 'Tip and electrode are not worn', 'Air is dry and holds pressure while it cuts'] },
+    { id: 'slow', t: 'Thick, bubbly slag underneath', s: 'Knocks off easily. It moved too slow', feed: 1.1 },
+    { id: 'fast', t: 'Thin, hard slag underneath', s: 'Hard to chip off. It moved too fast', feed: 0.9, check: ['Tip is not worn. A worn tip does this too'] },
+    { id: 'size', t: 'Wrong size', s: 'Cut clean, but the square or hole measures off', size: true },
+    { id: 'nofire', t: "The torch didn't fire", s: 'Or it quit partway', check: ['Ground clamp on bare metal, on the sheet', 'Cutter is on, with air, and no warning light', 'The torch cable from the table to the cutter is plugged in', 'Tip, electrode and cup are on tight', 'Torch height control is off for the test'] },
+    { id: 'probe', t: 'The torch hit or missed the metal', s: 'Pushed the sheet down, or cut way too high', check: ['There is flat metal under the whole test square', 'The torch slides freely in its holder', 'The sheet is held down and not springy', 'The Z probe wire is connected'] },
+  ];
+
+  // Work out the real kerf from the two measured sizes (inches). A wider real kerf makes the square small and the hole big.
+  function kerfFrom(sq, hole, kerf, sq0, hole0) {
+    if (Math.abs(sq - sq0) > 0.25 || Math.abs(hole - hole0) > 0.25) return { err: 'Those sizes are more than 1/4 in off. Check the numbers, and check that the table moves the right distance.' };
+    const a = kerf + (sq0 - sq), b = kerf + (hole - hole0), k = (a + b) / 2;
+    if (Math.abs(a - b) > 0.04) return { err: 'The square and the hole do not agree, so this is not just kerf. Measure again. If it is the same, look for a loose belt or a table that is out of square.' };
+    if (k < 0.02 || k > 0.13) return { err: 'That works out to a kerf of ' + k.toFixed(3) + ' in, which is not normal. Measure again and check the tip.' };
+    return { kerf: k };
+  }
+
+  function page(table) {
+    const lm = table === 'langmuir';
+    return [
+      { h: 'Make a cut file', clips: [
+        { c: 'make', t: 'Turn a drawing into a cut file', steps: ['Pick your table.', 'Tap Open file and choose a DXF, SVG or STL. Or tap Shapes.', 'Pick the metal.', 'Check the size and the preview. Red is the cut.'] },
+        { c: 'save', t: 'Save it or send it', steps: ['Tap Save to put the file on this phone or computer.', 'Or tap Email to send it to the shop computer.', lm ? 'Langmuir files end in _langmuir.nc.' : posts()[table] ? `${posts()[table].label} files have _${table} in the name.` : 'TDS table files end in .gcode.'] },
+      ] },
+      { h: 'Run a test cut first', clips: [
+        { c: 'test', t: 'Let the app make the test', steps: ['Tap Test cut.', 'Pick the metal on the table.', 'Tap Save test file.'] },
+        { c: 'metal', t: 'Get the metal ready', steps: ['Use a clean, flat spot with no old cuts.', 'Clamp the ground to the sheet, on bare metal.', 'Keep metal under the whole part.'] },
+        { c: 'zero', t: 'Set zero', steps: ['Raise the torch clear of the sheet.', lm ? 'Move it to the lower left corner of the clean spot.' : 'Move it about 1/4 in inside the lower left corner.', `Zero X and Y in ${ctl(table)}.`] },
+        { c: 'dry', t: 'Dry run with the cutter off', steps: ['Turn the cutter power off.', `Run the file in ${ctl(table)}.`, 'The torch still touches the metal at each start. Make sure it stays on the sheet.'] },
+        { c: 'pierce', t: 'What a good start looks like', steps: ['The torch touches the metal, then backs up.', 'It fires and waits while it burns through.', 'It drops to cut height and moves.'] },
+      ] },
+      { h: 'Fix a bad cut', clips: [
+        { c: 'slag', t: 'Read the slag', steps: ['Thick and bubbly, knocks off easily: too slow.', 'Thin and hard to chip off: too fast.', 'Clean bottom edge: leave it alone.'] },
+        { c: 'fix', t: 'Let the app fix the settings', steps: ['Tap Test cut and go to How did it cut?', 'Pick what you see.', 'Use the new setting, then save and cut the test again.', 'When it cuts good, tap Mark it good.'] },
+      ] },
+    ];
+  }
+
+  const api = { testSteps, results, kerfFrom, page };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.TDSHowTo = api;
+})(typeof self !== 'undefined' ? self : this);
+</script>
+<script>
+{
+const E = window.TDSPlasma, PO = window.TDSPosts, T = window.TDSImport, G = window.TDSGcode, $ = id => document.getElementById(id);
+const SH = window.TDSShapes;
+const st = { keep: [], parts: [], full: null, parsed: SH.make('gear', {}), kind: 'shape', file: 'Gear.dxf', sample: true, scale: 1, rotate: 0, closeGaps: 0, units: 'auto', extras: [], res: null, base: null };
+// Which table the G-code is for. Every other saved setting is kept separately per table.
+const ALLTEST = window.TDS_BETA === 'tables';        // the public test page for every table
+let table = ALLTEST ? 'grbl' : window.TDS_BETA ? 'langmuir' : 'tds';     // the Langmuir test page starts on the Langmuir
+try { const t = TDS_LS.getItem('tds.table'); if (E.TABLES[t]) table = t; } catch (e) {}
+const isLM = () => table === 'langmuir', isTDS = () => table === 'tds', isOther = () => !isLM() && !isTDS(), MATS = () => E.TABLES[table].materials;
+const K = k => (isLM() ? 'tds.lm.' : isTDS() ? 'tds.' : 'tds.t.' + table + '.') + k;
+const store = (k, v) => { try { TDS_LS.setItem(K(k), v); } catch (e) {} };
+const recall = k => { try { return TDS_LS.getItem(K(k)); } catch (e) { return null; } };
+const recallObj = k => { try { return JSON.parse(recall(k) || '{}') || {}; } catch (e) { return {}; } };
+// Other tables: what the owner changed in Table setup (mm, mm/min, s), and the full setup with the starting values filled in
+let setupSaved = {};
+const SP = () => PO.setup(table, setupSaved);
+const inUI = () => isLM() || (isOther() && SP().units === 'in');    // kerf, lead-in, height and speed numbers: inches or mm
+const LU = () => (inUI() ? 25.4 : 1);
+const feedTxt = mm => (inUI() ? n1(mm / 25.4, 1) + ' in/min' : isTDS() ? 'F' + mm : Math.round(mm) + ' mm/min');
+let mat = '16ga';
+// Settings tuned from test cuts, per table and metal: { '16ga': { feed (mm/min), pierce (s), ok } , kerf (mm) }
+let tune = {};
+const mset = k => { const b = MATS()[k], t = tune[k]; return b && t ? Object.assign({}, b, { F: t.feed || b.F, ipm: (t.feed || b.F) / 25.4, pierce: t.pierce || b.pierce, ok: !!t.ok, tuned: true }) : b; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const n1 = (v, d = 2) => (Math.round(v * 10 ** d) / 10 ** d).toString();
+const baseName = f => f.replace(/\.[^.]+$/, '');
+
+let gmat = 'keep', zOff = false, thc = false;
+// custom feed rate: remembered on this phone; the box holds mm/min or in/min
+let feedCustom = false;
+function saveFeed() { store('feed', JSON.stringify({ on: feedCustom, v: $('feed').value, u: $('feedUnit').value })); }
+function feedMM() {   // custom feed in mm/min, or undefined when using the material's feed
+  if (!feedCustom) return undefined;
+  const v = parseFloat($('feed').value); if (!(isFinite(v) && v > 0)) return undefined;
+  const f = $('feedUnit').value === 'in' ? v * 25.4 : v;
+  return isTDS() ? Math.round(f) : f;
+}
+$('feedSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; feedCustom = b.dataset.f === 'custom'; saveFeed(); if (feedCustom && !$('feed').value) $('feed').focus(); run(); });
+$('feedUnit').addEventListener('change', () => { saveFeed(); run(); });   // the typed number is read in the picked unit
+$('feed').addEventListener('input', () => { saveFeed(); clearTimeout(feedT); feedT = setTimeout(run, 400); });
+let feedT;
+$('zSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; zOff = b.dataset.z === 'off'; store('zoff', zOff ? '1' : '0'); run(); });
+$('thcSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; thc = b.dataset.h === 'on'; store('thc', thc ? '1' : '0'); run(); });   // material choice when editing a G-code file: keep the file's feeds by default
+const drawMats = () => { $('mats').innerHTML = `<button type="button" data-m="keep" id="keepBtn" hidden>As in file<span class="u">keep feeds</span></button>` + Object.keys(MATS()).map(k => [k, mset(k)]).map(([k, m]) =>
+  `<button type="button" data-m="${k}" aria-pressed="${k === mat}">${esc(m.label)}<span class="u">${m.tuned ? feedTxt(m.F) + (m.ok ? ' · good' : ' · tuned') : !isTDS() ? feedTxt(m.F) : m.ok ? 'F' + m.F + ' confirmed' : 'F' + m.F + ' guess'}</span></button>`).join(''); };
+$('mats').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (st.kind === 'gcode') gmat = b.dataset.m;
+  else { mat = b.dataset.m; store('mat', mat); }
+  run();
+});
+
+// nesting: sheet size and gap are remembered on this phone; copies reset per file
+function nestNum(id, d, zeroOk) { const v = parseFloat($(id).value); return isFinite(v) && (v > 0 || (zeroOk && v === 0)) ? v : d; }
+// load the chosen table's saved settings into the page
+function loadTable() {
+  const T0 = E.TABLES[table], n = recallObj('nest'), f = recallObj('feed'), a = isTDS() ? {} : recallObj('adv'), m = recall('mat');
+  setupSaved = isOther() ? recallObj('setup') : {};
+  mat = m && MATS()[m] ? m : '16ga'; tune = recallObj('tune'); zOff = recall('zoff') === '1'; thc = recall('thc') === '1';
+  feedCustom = !!f.on; $('feed').value = f.v || ''; $('feedUnit').value = f.u || (inUI() ? 'in' : 'mm');
+  $('nestGap').value = n.nestGap || 0.25; $('sheetW').value = n.sheetW || n1(T0.w / 25.4); $('sheetH').value = n.sheetH || n1(T0.h / 25.4);
+  $('kerf').value = a.kerf || n1((tune.kerf || T0.kerf) / LU(), inUI() ? 4 : 3); $('lead').value = a.lead || (inUI() ? 0.16 : 4);
+  for (const k of ['pierce', 'ph', 'ch', 'sb']) $(k).value = a[k] || '';
+  for (const x of document.querySelectorAll('.lu')) x.textContent = inUI() ? 'in' : 'mm';
+  $('lmHeights').hidden = isTDS(); $('sbBox').hidden = !isLM();
+  $('thcNote').textContent = isOther() ? `Leave it off unless the table has THC and it works in ${PO.PRESETS[table].soft}.` : 'Leave it off unless the table has THC and it is set up in FireControl. The touch-off probe works either way.';
+  $('otherBox').hidden = !isOther();
+  if (isOther()) { $('ctrl').value = table; $('ctrlNote').textContent = PO.PRESETS[table].note + ' Not run on a real table yet.'; }
+  $('dryNote').textContent = isLM()
+    ? 'Raise the torch clear of the sheet and set X and Y zero at the corner of clean metal; the cuts start ¼ in in from there. Dry run it in FireControl first with the cutter off. It still touches off, so keep metal under the whole part. These settings are untested, so make a test cut on scrap.'
+    : isOther() ? `Untested format. Raise the torch clear of the sheet, zero X and Y at the corner of clean metal, and run it in ${PO.PRESETS[table].soft} with the cutter off first. ${PO.PRESETS[table].auto || SP().touch !== 'hand' ? 'It still touches off, so keep metal under the whole part.' : 'Zero Z with the tip on the sheet.'} Keep a hand on the stop button, then cut scrap.`
+    : 'Set zero about ¼ in inside the sheet corner, and do a dry run in OpenBuilds CONTROL first.';
+  for (const b of $('tableSeg').children) b.setAttribute('aria-pressed', b.dataset.t === (isOther() ? 'other' : table));
+  drawMats();
+}
+$('tableSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  let t = b.dataset.t;
+  if (t === 'other') { if (isOther()) return; t = 'grbl'; try { const last = TDS_LS.getItem('tds.other'); if (PO.PRESETS[last]) t = last; } catch (er) {} }
+  setTable(t);
+});
+function setTable(t) {
+  if (t === table) return;
+  table = t; try { TDS_LS.setItem('tds.table', t); if (isOther()) TDS_LS.setItem('tds.other', t); } catch (er) {}
+  gmat = 'keep'; st.keep = [];
+  if (st.test) { loadTable(); loadTest(); } else { loadTable(); run(); }
+}
+$('ctrl').innerHTML = Object.entries(PO.PRESETS).map(([k, d]) => `<option value="${k}">${esc(d.label)} (${esc(d.sub)})</option>`).join('');
+$('ctrl').addEventListener('change', e => setTable(e.target.value));
+
+// ---------- table setup: everything an owner may need to change for another table
+const fUnit = f => (f.t === 'sec' ? 's' : f.t === 'len' ? (inUI() ? 'in' : 'mm') : inUI() ? 'in/min' : 'mm/min');
+const fShow = (f, v) => (f.t === 'sec' ? n1(v, 3) : f.t === 'len' ? n1(v / LU(), inUI() ? 4 : 3) : n1(v / LU(), 1));
+function drawSetup() {
+  const P = SP(), d = PO.PRESETS[table]; let g = '';
+  $('setupT').textContent = d.label + ' table setup';
+  $('setupIntro').textContent = d.note + ' Saved on this phone.';
+  $('setupFields').innerHTML = PO.fieldsFor(P).map(f => {
+    const id = 'su_' + f.k, v = P[f.k], head = f.g !== g ? `<h3>${esc(g = f.g)}</h3>` : '';
+    const opt = (k, t, on) => `<option value="${k}"${on ? ' selected' : ''}>${esc(t)}</option>`;
+    const box = f.t === 'pick' ? `<select id="${id}" data-k="${f.k}">${Object.entries(f.pick).filter(([k]) => !f.allow || f.allow[table].includes(k)).map(([k, t]) => opt(k, t, k === v)).join('')}</select>`
+      : f.t === 'yes' ? `<select id="${id}" data-k="${f.k}">${opt('1', 'Yes', v)}${opt('', 'No', !v)}</select>`
+      : f.t === 'lines' ? `<textarea id="${id}" data-k="${f.k}" spellcheck="false" autocapitalize="characters">${esc(v)}</textarea>`
+      : f.t === 'code' ? `<input type="text" class="code" id="${id}" data-k="${f.k}" value="${esc(v)}" spellcheck="false" autocapitalize="characters" autocomplete="off">`
+      : `<div class="unit${f.t === 'speed' ? ' wideu' : ''}"><input type="number" id="${id}" data-k="${f.k}" inputmode="${f.neg ? 'text' : 'decimal'}" step="any" value="${fShow(f, v)}"><span>${fUnit(f)}</span></div>`;
+    const guess = f.k === 'offset' && typeof setupSaved.offset !== 'number' ? `<p class="note" style="color:var(--bad)">This is our guess. Measure yours and type it in, even if it is the same.</p>` : '';
+    return `${head}<div><label class="t" for="${id}">${esc(f.label)}</label>${box}${guess}${f.hint ? `<p class="note">${esc(f.hint)}</p>` : ''}</div>`;
+  }).join('');
+}
+function saveSetup(k, v) { if (v === undefined) delete setupSaved[k]; else setupSaved[k] = v; store('setup', JSON.stringify(setupSaved)); }
+$('setupFields').addEventListener('change', e => {
+  const k = e.target.dataset.k, f = PO.FIELDS.find(x => x.k === k); if (!f) return;
+  const raw = e.target.value, was = inUI();
+  if (['len', 'speed', 'sec'].includes(f.t)) {
+    const v = parseFloat(raw) * (f.t === 'sec' ? 1 : LU());
+    saveSetup(k, isFinite(v) && (v > 0 || (f.zero && v === 0) || f.neg) ? v : undefined);
+  } else saveSetup(k, f.t === 'yes' ? !!raw : raw);
+  if (k === 'units' && inUI() !== was) {       // the main screen's saved numbers follow the units
+    const a = recallObj('adv'), c = inUI() ? 1 / 25.4 : 25.4;
+    for (const q of ['kerf', 'lead', 'ph', 'ch']) if (parseFloat(a[q])) a[q] = n1(parseFloat(a[q]) * c, 4);
+    store('adv', JSON.stringify(a));
+    const fd = recallObj('feed'); if (!fd.on) { delete fd.u; delete fd.v; store('feed', JSON.stringify(fd)); }
+  }
+  const top = document.querySelector('#setupSheet .box').scrollTop;
+  loadTable(); drawSetup(); run();
+  document.querySelector('#setupSheet .box').scrollTop = top;
+});
+const closeSetup = () => { if (document.activeElement) document.activeElement.blur(); $('setupSheet').classList.remove('on'); };
+$('setupBtn').addEventListener('click', () => { drawSetup(); $('setupSheet').classList.add('on'); document.querySelector('#setupSheet .box').scrollTop = 0; });
+$('setupDone').addEventListener('click', closeSetup);
+$('setupSheet').addEventListener('click', e => { if (e.target === $('setupSheet')) closeSetup(); });
+$('setupReset').addEventListener('click', () => { setupSaved = {}; for (const k of ['setup', 'adv', 'feed']) store(k, '{}'); loadTable(); drawSetup(); run(); });
+loadTable();
+for (const id of ['copies', 'nestGap', 'sheetW', 'sheetH']) $(id).addEventListener('change', () => {
+  store('nest', JSON.stringify({ nestGap: $('nestGap').value, sheetW: $('sheetW').value, sheetH: $('sheetH').value }));
+  if (id === 'copies') { const v = Math.round(nestNum('copies', 1)); $('copies').value = Math.min(500, Math.max(1, v)); }
+  st.keep = []; run();
+});
+$('fillBtn').addEventListener('click', () => {
+  const r = st.res; if (!r || !r.partW) return;
+  const g = nestNum('nestGap', 0.25, true) * 25.4, m = 2 * (isOther() ? SP().margin : E.TABLES[table].margin);   // margin each side, as the engine uses
+  const cols = Math.floor((nestNum('sheetW', E.TABLES[table].w / 25.4) * 25.4 - m + g) / (r.partW + g));
+  const rows = Math.floor((nestNum('sheetH', E.TABLES[table].h / 25.4) * 25.4 - m + g) / (r.partH + g));
+  if (cols < 1 || rows < 1) { $('msg').textContent = 'The part is bigger than the sheet.'; $('msg').classList.add('err'); return; }
+  $('copies').value = Math.min(500, cols * rows); st.keep = []; run();
+});
+// other parts nested on the same sheet: [{ name, parsed, copies, rotate }]
+function drawExtras() {
+  const L = st.extras || [];
+  $('extraList').innerHTML = L.map((x, i) => `<div class="row" style="margin-top:8px">
+    <span style="flex:2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(x.name)}">${esc(x.name)}${x.rotate ? ' · ' + x.rotate + '°' : ''}</span>
+    <div class="unit" style="flex:1;min-width:80px"><input type="number" data-i="${i}" class="exQty" inputmode="numeric" min="1" max="500" step="1" value="${x.copies}" aria-label="Qty of ${esc(x.name)}"><span>qty</span></div>
+    <button type="button" data-rot="${i}" aria-label="Turn ${esc(x.name)} 90 degrees">⟳</button>
+    <button type="button" data-del="${i}" aria-label="Remove ${esc(x.name)}">✕</button></div>`).join('');
+  $('fillBtn').hidden = L.length > 0;
+}
+$('addParts').addEventListener('click', () => $('partFiles').click());
+$('partFiles').addEventListener('change', async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  const bad = [];
+  for (const f of files) {
+    try {
+      const data = await f.arrayBuffer();
+      const head = new TextDecoder().decode(new Uint8Array(data, 0, Math.min(2000, data.byteLength)));
+      const kind = T.detectKind(f.name, head);
+      if (kind === 'gcode') throw new Error('G-code files can\'t be nested');
+      (st.extras = st.extras || []).push({ name: f.name, parsed: parsePart(data, kind), copies: 1, rotate: 0 });
+    } catch (err) { bad.push(f.name + ': ' + err.message); }
+  }
+  drawExtras(); st.keep = []; run();
+  if (bad.length) { $('msg').textContent = 'Not added: ' + bad.join('; '); $('msg').classList.add('err'); }
+});
+$('extraList').addEventListener('change', e => {
+  const i = e.target.dataset.i; if (i == null) return;
+  const v = Math.min(500, Math.max(1, Math.round(parseFloat(e.target.value) || 1)));
+  st.extras[i].copies = v; e.target.value = v; st.keep = []; run();
+});
+$('extraList').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.del != null) st.extras.splice(+b.dataset.del, 1);
+  else if (b.dataset.rot != null) { const x = st.extras[+b.dataset.rot]; x.rotate = (x.rotate + 90) % 360; }
+  drawExtras(); st.keep = []; run();
+});
+// said right above Save, on the main screen and on the test cut screen
+const untested = () => (isOther() || (ALLTEST && isLM()) ? `UNTESTED: this app's ${E.TABLES[table].label} files have not cut metal yet. Run it with the cutter off first, stay at the stop button, then cut scrap.`
+  : ALLTEST ? 'This one is only for the TDS Fab table. Its touch-off is set for that table. For any other GRBL table, tap Other.' : '');
+// does this table's format have anything to switch for height control?
+const hasTHC = () => isLM() || (isOther() && (table === 'plasmac' || !!SP().thcOn));
+const sent = () => (isOther() ? PO.sends(SP()) : { feed: true, pierce: true, heights: true });      // cut settings that really go into this table's files
+const autoZ = () => isOther() && !!PO.PRESETS[table].auto;      // the control software does touch-off and heights itself
+function opts(extra) {
+  const num = id => { const v = parseFloat($(id).value); return isFinite(v) && v > 0 ? v : undefined; };
+  const P = isOther() ? SP() : null;
+  const forLM = P ? { table, setup: setupSaved, margin: P.margin, over: P.over, sheetH: nestNum('sheetH', E.TABLES[table].h / 25.4) * 25.4, z: !zOff, thc: thc && hasTHC(), ph: num('ph') && num('ph') * LU(), ch: num('ch') && num('ch') * LU() }
+    : isLM() ? { table, sheetH: nestNum('sheetH', 24) * 25.4, z: !zOff, thc, ph: num('ph') && num('ph') * 25.4, ch: num('ch') && num('ch') * 25.4,
+    springback: isFinite(parseFloat($('sb').value)) ? parseFloat($('sb').value) * 25.4 : undefined } : {};
+  const t = tune[mat] || {};
+  if (st.test && !isTDS()) forLM.thc = false;      // test cuts run at a fixed height
+  return Object.assign(forLM, { unconfirmed: !feedMM() && !!t.feed && !t.ok, material: mat, units: st.units, scale: st.scale, rotate: st.rotate, closeGaps: st.closeGaps,
+    copies: nestNum('copies', 1), gap: nestNum('nestGap', 0.25, true) * 25.4, sheetW: nestNum('sheetW', E.TABLES[table].w / 25.4) * 25.4, extras: st.extras || [], feed: feedMM() || t.feed, pierce: num('pierce') || t.pierce, kerf: num('kerf') ? num('kerf') * LU() : E.TABLES[table].kerf, lead: num('lead') ? num('lead') * LU() : 4,
+    name: $('pname').value.trim() || baseName(st.file), drawing: st.file }, extra || {});
+}
+function run() {
+  $('msg').textContent = ''; $('msg').classList.remove('err');
+  const gm = st.kind === 'gcode', cur = gm ? gmat : mat;
+  $('keepBtn').hidden = !gm;
+  for (const b of $('mats').children) b.setAttribute('aria-pressed', b.dataset.m === cur);
+  const M = mset(cur);
+  $('thcBox').hidden = !hasTHC() || zOff || gm;
+  $('zBox').hidden = autoZ(); $('lmHeights').hidden = isTDS() || !sent().heights;
+  for (const b of $('thcSeg').children) b.setAttribute('aria-pressed', (b.dataset.h === 'on') === thc);
+  $('nestBox').hidden = gm;
+  for (const b of $('feedSeg').children) b.setAttribute('aria-pressed', (b.dataset.f === 'custom') === feedCustom);
+  $('feedRow').hidden = !feedCustom;
+  $('feedMatU').textContent = M ? (!isTDS() ? feedTxt(M.F) : 'F' + M.F + ' mm/min') : 'as in file';
+  { const f = feedMM(), fn = $('feedNote');
+    fn.hidden = !feedCustom;
+    fn.textContent = !feedCustom ? '' : f ? (!isTDS() ? `Cutting at ${feedTxt(f)}` : `Cutting at F${f} mm/min (${(f / 25.4).toFixed(1)} in/min)`) + (M ? `, material default is ${feedTxt(M.F)}.` : '.') + (f > 6000 ? ' That is very fast for plasma; check the number.' : f < 200 ? ' That is very slow; check the number.' : '')
+      : 'Type a feed rate. Until then the material feed is used.'; }
+  if (gm && !M) $('matNote').textContent = "Editing a G-code file: its feeds, pierce delay and heights are kept. Pick a material to swap in that material's feed and pierce delay (heights stay as in the file).";
+  else if (!isTDS()) $('matNote').textContent = `${M.note}: PrimeWeld CUT60 at about ${M.amps} A` + (sent().pierce ? `. Pierce ${M.pierce} s` : '') + (!sent().heights ? '. ' : `, pierce height ${n1(M.ph / LU(), 3)} ${inUI() ? 'in' : 'mm'}, cut height ${n1(M.ch / LU(), 3)} ${inUI() ? 'in' : 'mm'}. `) + `${isOther() && !M.tuned ? "A different cutter needs its own numbers. Use the chart in its book. " : ''}${M.ok ? 'This cut good in a test cut.' : M.tuned ? 'Adjusted from a test cut, not marked good yet.' : 'Starting points only. Run a test cut first.'}` + (gm ? ' Only feed and pierce delay are swapped into this G-code; heights stay as in the file.' : '');
+  else $('matNote').textContent = `${M.note}. Pierce ${M.pierce} s, pierce height ${M.ph} mm, cut height ${M.ch} mm.` + (M.ok ? '' : ' Feed is a starting point, not confirmed on the table.') + (gm ? ' Only feed and pierce delay are swapped into this G-code; heights stay as in the file.' : '');
+  try {
+    if (gm) {
+      const num = id => { const v = parseFloat($(id).value); return isFinite(v) && v > 0 ? v : undefined; };
+      const mk = extra => {
+        const g = G.transform(st.gtext, Object.assign({ scale: st.scale, rotate: st.rotate, margin: isOther() ? SP().margin : E.TABLES[table].margin, limit: !isTDS() ? [nestNum('sheetW', 48) * 25.4, nestNum('sheetH', 24) * 25.4] : undefined,
+          feed: autoZ() ? undefined : feedMM() || (M ? M.F : undefined), pierce: autoZ() ? undefined : (num('pierce') || (M ? M.pierce : 0)) * (isOther() && SP().dwell === 'ms' ? 1000 : 1) || undefined }, extra || {}));
+        if (autoZ() && (M || feedMM())) g.warnings.push("Speed, pierce delay and heights can't be changed in a saved file for this table. Open the original drawing to change them.");
+        const feeds = [...new Set(g.gcode.split('\n').map(l => (/^[^;(]*G0?1\b[^;(]*F([\d.]+)/.exec(l) || [])[1]).filter(Boolean))];
+        return Object.assign(g, { contours: [], skipped: [],
+          F: M || feedMM() ? (!isTDS() ? feedMM() || M.F : Math.round(feedMM() || M.F)) : ((feeds.join('/') || '?') + (g.inch ? ' in/min' : '')), material: M || { ok: true, label: 'Feeds as in file' } });
+      };
+      st.res = mk();
+      st.parts = st.res.parts;
+      const made = PO.madeFor(st.gtext);
+      if (made ? made !== table : isOther() && /Fusion OpenBuilds GRBL post format/.test(st.gtext.slice(0, 1500))) st.wrongTable = `WRONG TABLE: this G-code was made for ${made ? PO.PRESETS[made].label : 'the TDS table'}. Don't run it on the ${isOther() ? PO.PRESETS[table].label : E.TABLES[table].label.replace(' table', '')} table. Open the original drawing here and save it for this table instead.`;
+      else st.wrongTable = G.isFireControl(st.gtext) === isLM() ? '' : isLM()
+        ? "WRONG TABLE: this G-code isn't in Langmuir's FireControl format. Don't run it on the Langmuir. Open the original drawing here and save it for the Langmuir instead."
+        : `WRONG TABLE: this G-code was made for a Langmuir table (FireControl). Don't run it on ${isOther() ? 'this table' : 'the TDS table'}. Open the original drawing here and save it for ${isOther() ? 'this table' : 'the TDS table'} instead.`;
+      if (st.keep.length) {
+        const full = st.res, kept = mk({ keep: st.keep });
+        const a = full.sim.pierces[kept.keptIdx[0]] || [0, 0], b = kept.sim.pierces[0] || [0, 0];
+        st.full = { r: full, dx: a[0] - b[0], dy: a[1] - b[1] }; st.res = kept;
+      } else st.full = null;
+    } else {
+      st.wrongTable = '';
+      st.res = E.convert(st.parsed, opts());
+      st.parts = st.res.contours.filter(c => !c.hole).map(c => ({ pid: c.pid, p: c.p }));
+      if (st.keep.length) {
+        const full = st.res, kept = E.convert(st.parsed, opts({ keep: st.keep }));
+        const kc = kept.contours.find(c => !c.hole), fc = full.contours.find(c => !c.hole && c.pid === kc.pid);
+        st.full = { r: full, dx: fc.p[0][0] - kc.p[0][0], dy: fc.p[0][1] - kc.p[0][1] }; st.res = kept;
+      } else st.full = null;
+    }
+  } catch (err) {
+    st.res = null; st.full = null; $('read').innerHTML = ''; $('warns').innerHTML = `<li class="bad">${esc(err.message)}</li>`;
+    $('code').textContent = ''; $('saveBtn').disabled = $('copyBtn').disabled = $('shareBtn').disabled = true; draw(); return;
+  }
+  if (zOff && !autoZ() && !isTDS() && !gm) st.res.warnings.unshift('Z motion is OFF: no touch-off and no height moves. The torch fires at whatever height it is already at.');
+  else if (zOff && !autoZ()) {
+    const z = G.stripZ(st.res.gcode);
+    st.res.gcode = z.text; st.res.sim = G.simulate(z.text);
+    st.res.warnings = ['Z motion is OFF: no probing and no height moves. The torch fires at whatever height it is already at.'].concat(st.res.warnings);
+  }
+  for (const b of $('zSeg').children) b.setAttribute('aria-pressed', (b.dataset.z === 'off') === zOff);
+  const r = st.res; $('saveBtn').disabled = $('copyBtn').disabled = $('shareBtn').disabled = false;
+  // remember the part size at 100% for the width/height boxes
+  st.base = { w: r.partW / st.scale / 25.4, h: r.partH / st.scale / 25.4 };
+  if (document.activeElement !== $('scalePct')) $('scalePct').value = n1(st.scale * 100, 3);
+  if (document.activeElement !== $('widthIn')) $('widthIn').value = n1(r.partW / 25.4, 3);
+  if (document.activeElement !== $('heightIn')) $('heightIn').value = n1(r.partH / 25.4, 3);
+  if (document.activeElement !== $('rotDeg')) $('rotDeg').value = n1(st.rotate, 2);
+  $('read').innerHTML = `
+    <div class="wide"><span class="big">${n1(r.partW / 25.4)} × ${n1(r.partH / 25.4)} in</span><small>${r.nest ? (r.nest.list ? r.nest.copies + ' parts from ' + r.nest.kinds + ' files · ' : r.nest.copies + ' copies (' + r.nest.cols + ' × ' + r.nest.rows + ') · ') : ''}Part size · sheet needed ${n1(r.W / 25.4)} × ${n1(r.H / 25.4)} in from zero</small></div>
+    <div><span class="big">${r.nParts} / ${r.nHoles}</span><small>Parts / holes · ${r.sim.pierces.length} pierces</small></div>
+    <div><span class="big">${n1(r.sim.min, 1)} min</span><small>${n1(r.sim.cutIn, 0)} in of cut at ${typeof r.F === 'number' ? feedTxt(r.F) : 'F' + r.F}${r.material.ok ? '' : ' (guess)'}</small></div>`;
+  const w = [];
+  if (st.test) w.push(['', 'This is the test cut: a 3 in square with a 1 in hole.' + (isTDS() ? '' : autoZ() && !hasTHC() ? ` If the table has height control, turn it off in ${PO.PRESETS[table].soft} for this test.` : ' Height control is left off for it.')]);
+  if (st.wrongTable) w.push(['bad', st.wrongTable]);
+  if (untested()) w.push(['bad', untested()]);
+  if (r.sim.issues.length) for (const i of r.sim.issues) w.push(['bad', i]);
+  else w.push(['good', 'Checks passed: no torch-on rapids and no torch-off feed moves.']);
+  for (const x of r.warnings) w.push([/SKIPPED|bigger|NOT READY/.test(x) ? 'bad' : '', x]);
+  $('warns').innerHTML = w.map(([c, t]) => `<li class="${c}">${esc(t)}</li>`).join('');
+  const total = st.parts ? st.parts.length : 0;
+  $('pickBar').innerHTML = st.keep.length
+    ? `<b>Cutting ${st.keep.length} of ${total} parts</b><button type="button" id="showAll">Show all</button><span class="note">Tap parts to add or remove. The cut file is re-zeroed to these parts.</span>`
+    : total > 1 ? `<span class="note">Tap a part in the preview to cut just that part.</span>` : '';
+  if ($('showAll')) $('showAll').onclick = () => { st.keep = []; run(); };
+  const hasOpen = r.skipped.length > 0;
+  $('gapBox').classList.toggle('on', hasOpen || st.closeGaps > 0);
+  if (hasOpen && !st.closeGaps) {
+    const g = r.skipped.map(p => Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) / 25.4 / st.scale);
+    $('gapIn').value = n1(Math.min(0.25, Math.max(...g) + 0.01), 2);
+  }
+  $('gapBtn').textContent = st.closeGaps ? 'Undo close' : 'Close gaps';
+  $('code').textContent = r.gcode;
+  draw();
+}
+
+// ---------- drawing
+const cv = $('cv'), ctx = cv.getContext('2d');
+function draw() {
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#1b2226'; ctx.fillRect(0, 0, W, H);
+  const r = st.res; if (!r) return;
+  const F = st.full ? st.full.r : r, ddx = st.full ? st.full.dx : 0, ddy = st.full ? st.full.dy : 0;
+  const pad = 28, sx = (W - 2 * pad) / F.W, sy = (H - 2 * pad - 24) / F.H, s = Math.min(sx, sy);
+  const ox = (W - F.W * s) / 2, oy = H - (H - F.H * s) / 2 - 12;
+  st.map = { ox, oy, s };
+  const X0 = x => ox + x * s, Y0 = y => oy - y * s;      // frame (whole file) coordinates
+  const X = x => ox + (x + ddx) * s, Y = y => oy - (y + ddy) * s;   // the program being cut
+  // slat grid every inch
+  ctx.strokeStyle = '#232c31'; ctx.lineWidth = 1;
+  const step = 25.4 * (s * 25.4 < 8 ? 6 : 1);
+  for (let x = 0; x <= F.W; x += step) { ctx.beginPath(); ctx.moveTo(X0(x), Y0(0)); ctx.lineTo(X0(x), Y0(F.H)); ctx.stroke(); }
+  for (let y = 0; y <= F.H; y += step) { ctx.beginPath(); ctx.moveTo(X0(0), Y0(y)); ctx.lineTo(X0(F.W), Y0(y)); ctx.stroke(); }
+  const poly = (p, fx, fy) => { p.forEach((q, i) => (i ? ctx.lineTo(fx(q[0]), fy(q[1])) : ctx.moveTo(fx(q[0]), fy(q[1])))); ctx.closePath(); };
+  if (st.full) {                       // whole nest dimmed, picked parts on top
+    ctx.fillStyle = '#262f34'; ctx.strokeStyle = '#4a565c'; ctx.lineWidth = 1;
+    ctx.beginPath(); for (const p of st.parts) poly(p.p, X0, Y0); ctx.fill('evenodd'); ctx.stroke();
+  }
+  ctx.fillStyle = '#3a454b'; ctx.beginPath();
+  if (r.contours.length) for (const c of r.contours) poly(c.p, X, Y);
+  else for (const p of (st.full ? st.parts.filter(q => st.keep.includes(q.pid)) : st.parts)) poly(p.p, X0, Y0);
+  ctx.fill('evenodd');
+  ctx.strokeStyle = '#5a666c'; ctx.setLineDash([6, 5]); ctx.strokeRect(X(0), Y(r.H), r.W * s, r.H * s); ctx.setLineDash([]);
+  ctx.lineWidth = 1.2; ctx.strokeStyle = '#5fd3e6'; ctx.setLineDash([2, 4]);
+  ctx.beginPath(); for (const [a, b, c, d] of r.sim.rapids) { ctx.moveTo(X(a), Y(b)); ctx.lineTo(X(c), Y(d)); } ctx.stroke(); ctx.setLineDash([]);
+  ctx.lineWidth = 1.8; ctx.strokeStyle = '#ff4a2b'; ctx.shadowColor = '#ff4a2b'; ctx.shadowBlur = 6;
+  ctx.beginPath(); for (const [a, b, c, d] of r.sim.cuts) { ctx.moveTo(X(a), Y(b)); ctx.lineTo(X(c), Y(d)); } ctx.stroke(); ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#3a8fd9'; ctx.setLineDash([7, 5]); ctx.lineWidth = 2;
+  for (const p of r.skipped) { ctx.beginPath(); p.forEach((q, i) => (i ? ctx.lineTo(X(q[0]), Y(q[1])) : ctx.moveTo(X(q[0]), Y(q[1])))); ctx.stroke(); }
+  ctx.setLineDash([]);
+  ctx.strokeStyle = '#fff'; ctx.fillStyle = '#e6ebe9'; ctx.lineWidth = 1.5; ctx.font = '12px Barlow, sans-serif';
+  r.sim.pierces.forEach(([px, py], i) => {
+    const x = X(px), y = Y(py); ctx.beginPath(); ctx.moveTo(x - 4, y - 4); ctx.lineTo(x + 4, y + 4); ctx.moveTo(x + 4, y - 4); ctx.lineTo(x - 4, y + 4); ctx.stroke();
+    if (r.sim.pierces.length <= 40) ctx.fillText(String(i + 1), x + 6, y - 6);
+  });
+  ctx.fillStyle = '#5fd08f'; ctx.beginPath(); ctx.arc(X(0), Y(0), 5, 0, 7); ctx.fill();
+  ctx.fillStyle = '#97a3a8'; ctx.fillText(`${n1(r.W / 25.4)} in`, X(r.W / 2) - 16, Y(0) + 18);
+}
+// tap a part to cut only it (tap more to add or remove)
+function partAt(px, py) {
+  if (!st.map || !st.parts || st.parts.length < 2) return null;
+  const x = (px - st.map.ox) / st.map.s, y = (st.map.oy - py) / st.map.s;
+  const inPoly = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [x1, y1] = poly[i], [x2, y2] = poly[j]; if ((y1 > p[1]) !== (y2 > p[1]) && p[0] < (x2 - x1) * (p[1] - y1) / (y2 - y1) + x1) c = !c; } return c; };
+  const area = p => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return Math.abs(a); };
+  const hits = st.parts.filter(q => inPoly([x, y], q.p));
+  return hits.length ? hits.reduce((b, q) => (area(q.p) < area(b.p) ? q : b)).pid : null;
+}
+let down = null;
+cv.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+cv.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) { down = null; return; }
+  down = null;
+  const b = cv.getBoundingClientRect(), pid = partAt(e.clientX - b.left, e.clientY - b.top);
+  if (pid === null) return;
+  const i = st.keep.indexOf(pid);
+  if (i >= 0) st.keep.splice(i, 1); else st.keep.push(pid);
+  run();
+});
+const ro = new ResizeObserver(draw); ro.observe(cv);
+
+// ---------- shape library
+let shapeKind = 'gear';
+const shapeVals = {};
+try { Object.assign(shapeVals, JSON.parse(TDS_LS.getItem('tds.shapes') || '{}')); } catch (e) {}
+function shapeForm() {
+  $('shapeKinds').innerHTML = Object.entries(SH.SHAPES).map(([k, d]) => `<button type="button" data-k="${k}" aria-pressed="${k === shapeKind}">${esc(d.label)}</button>`).join('');
+  const v = shapeVals[shapeKind] || {};
+  $('shapeFields').innerHTML = SH.SHAPES[shapeKind].fields.map(([k, label, d, isInt]) =>
+    `<div><label class="t" for="sf_${k}">${esc(label)}</label><div class="unit"><input type="number" id="sf_${k}" data-k="${k}" inputmode="decimal" step="${isInt ? 1 : 'any'}" min="0" value="${esc(v[k] ?? d)}"><span>${isInt ? '' : 'in'}</span></div></div>`).join('');
+}
+$('shapesBtn').addEventListener('click', () => { $('shapeMsg').textContent = ''; shapeForm(); $('shapeSheet').classList.add('on'); });
+$('shapeCancel').addEventListener('click', () => $('shapeSheet').classList.remove('on'));
+$('shapeSheet').addEventListener('click', e => { if (e.target === $('shapeSheet')) $('shapeSheet').classList.remove('on'); });
+$('shapeKinds').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; shapeKind = b.dataset.k; shapeForm(); });
+$('shapeUse').addEventListener('click', () => {
+  const v = {}; for (const i of $('shapeFields').querySelectorAll('input')) v[i.dataset.k] = i.value;
+  try {
+    const parsed = SH.make(shapeKind, v);
+    shapeVals[shapeKind] = v; try { TDS_LS.setItem('tds.shapes', JSON.stringify(shapeVals)); } catch (e) {}
+    const d = SH.SHAPES[shapeKind], pv = parsed.values;
+    const label = shapeKind === 'gear' ? `Gear ${pv.od} in ${pv.teeth}T` : shapeKind === 'rectangle' ? `Rectangle ${pv.w} x ${pv.h} in` : shapeKind === 'square' ? `Square ${pv.size} in` : shapeKind === 'circle' ? `Circle ${pv.d} in` : `Star ${pv.points}pt ${pv.d} in`;
+    $('copies').value = 1; Object.assign(st, { keep: [], full: null, parsed, gtext: null, kind: 'shape', test: false, file: label + '.dxf', sample: false, scale: 1, rotate: 0, closeGaps: 0, units: 'auto' });
+    $('units').value = 'auto'; $('units').disabled = true; $('pname').value = ''; $('fileName').textContent = label + (d ? '' : '');
+    $('shapeSheet').classList.remove('on'); run();
+  } catch (err) { $('shapeMsg').textContent = err.message; $('shapeMsg').classList.add('err'); }
+});
+$('units').disabled = true;
+
+// ---------- files
+function parsePart(data, kind) {
+  let parsed;
+  if (kind === 'stl') parsed = T.importSTL(typeof data === 'string' ? new TextEncoder().encode(data).buffer : data);
+  else {
+    const text = typeof data === 'string' ? data : new TextDecoder().decode(data);
+    if (kind === 'svg') parsed = T.importSVG(text);
+    else if (kind === 'dxf') { parsed = E.parseDXF(text); if (!parsed.ents.length) throw new Error('That DXF has no drawing in it.'); }
+    else throw new Error('That file type is not supported. Use a DXF, SVG, STL or G-code (.gcode, .nc, .tap).');
+  }
+  if (parsed && parsed.paths && !parsed.paths.length) throw new Error('No shapes were found in that file.');
+  return parsed;
+}
+function load(data, name) {
+  try {
+    const head = typeof data === 'string' ? data.slice(0, 2000) : new TextDecoder().decode(new Uint8Array(data, 0, Math.min(2000, data.byteLength)));
+    const kind = T.detectKind(name, head);
+    let parsed;
+    let gtext = null;
+    if (kind === 'gcode') { gtext = typeof data === 'string' ? data : new TextDecoder().decode(data); parsed = null; }
+    else parsed = parsePart(data, kind);
+    Object.assign(st, { keep: [], full: null, parsed, gtext, file: name, kind, test: false, sample: false, scale: 1, rotate: 0, closeGaps: 0, units: 'auto' });
+    $('units').value = 'auto'; $('units').disabled = kind === 'svg' || kind === 'gcode'; gmat = 'keep';
+    $('pname').value = ''; $('fileName').textContent = name; run();
+  } catch (err) { $('msg').textContent = err.message; $('msg').classList.remove('err'); $('msg').classList.add('err'); }
+}
+function readFile(f) {
+  if (!f) return; const fr = new FileReader(); fr.onload = () => load(fr.result, f.name);
+  fr.onerror = () => { $('msg').textContent = 'Could not read that file.'; $('msg').classList.add('err'); };
+  fr.readAsArrayBuffer(f);
+}
+window.tdsLoad = load;   // used by the test page
+$('openBtn').addEventListener('click', () => $('fileIn').click());
+$('fileIn').addEventListener('change', e => { readFile(e.target.files[0]); e.target.value = ''; });
+const view = $('view');
+view.addEventListener('dragover', e => { e.preventDefault(); view.classList.add('dragging'); });
+view.addEventListener('dragleave', () => view.classList.remove('dragging'));
+view.addEventListener('drop', e => { e.preventDefault(); view.classList.remove('dragging'); readFile(e.dataTransfer.files[0]); });
+
+// ---------- transforms
+const setScale = v => { if (isFinite(v) && v > 0.001 && v < 1000) { st.scale = v; run(); } };
+$('scalePct').addEventListener('change', e => setScale(parseFloat(e.target.value) / 100));
+$('widthIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (st.res && st.res.partW) setScale(st.scale * v * 25.4 / st.res.partW); });
+$('heightIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (st.res && st.res.partH) setScale(st.scale * v * 25.4 / st.res.partH); });
+const norm = a => { a = ((a % 360) + 360) % 360; return a > 180 ? a - 360 : a; };
+$('rotL').addEventListener('click', () => { st.rotate = norm(st.rotate + 90); run(); });
+$('rotR').addEventListener('click', () => { st.rotate = norm(st.rotate - 90); run(); });
+$('rotDeg').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { st.rotate = norm(v); run(); } });
+$('resetT').addEventListener('click', () => { st.scale = 1; st.rotate = 0; run(); });
+$('units').addEventListener('change', e => { st.units = e.target.value; run(); });
+$('gapBtn').addEventListener('click', () => { st.closeGaps = st.closeGaps ? 0 : Math.max(0, parseFloat($('gapIn').value) || 0); run(); });
+for (const id of ['pierce', 'kerf', 'lead', 'ph', 'ch', 'sb', 'pname']) $(id).addEventListener('change', () => {
+  if (!isTDS()) store('adv', JSON.stringify(Object.fromEntries(['pierce', 'kerf', 'lead', 'ph', 'ch', 'sb'].map(k => [k, $(k).value]))));
+  run();
+});
+
+// ---------- output
+// Langmuir files get their own name ending so the two tables' files can't be mixed up; FireControl opens .nc
+const outText = () => (G.isFireControl(st.res.gcode) || (isOther() && ['mach3', 'uccnc', 'avid', 'wincnc', 'torchmate4'].includes(table)) ? st.res.gcode.replace(/\r?\n/g, '\r\n') : st.res.gcode);   // Windows line ends, as Langmuir's post writes
+const fileOut = () => {
+  const n = ($('pname').value.trim() || baseName(st.file)).replace(/[^\w .-]/g, '').trim() || 'part';
+  const made = st.res && PO.madeFor(st.res.gcode) || (isOther() && st.kind !== 'gcode' ? table : '');
+  if (made) return n.replace(new RegExp('_' + made + '$', 'i'), '') + '_' + made + '.' + (made === table ? SP() : PO.setup(made)).ext;
+  return st.res && G.isFireControl(st.res.gcode) ? n.replace(/_langmuir$/i, '') + '_langmuir.nc' : n + '.gcode';
+};
+let dl = null;
+if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { dl = d; }).catch(() => {});
+const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+const APP_URL = 'https://tinysandwichsr.github.io/TDS-Plasma/' + (ALLTEST ? 'tables-test/' : window.TDS_BETA ? 'langmuir-test/' : '');
+const say = (t, bad) => { const m = $('msg'); m.textContent = t; m.classList.toggle('err', !!bad); };
+function download(name, text) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/octet-stream' })); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+$('saveBtn').addEventListener('click', saveFile);
+async function saveFile() {
+  if (!st.res) return;
+  const name = fileOut();
+  try {
+    if (dl) { await dl.save({ filename: name, data: outText() }); say(`Saved ${name}.`); return; }
+    if (inFrame) throw new Error('blocked');
+    download(name, outText());
+    say(`Saved ${name} to your Downloads (on iPhone: the Files app, Downloads). Attach it to an email from there, or use Email / share.`);
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    say(inFrame ? `Saving isn't allowed in this view. Open the app at ${APP_URL} and save from there, or use Copy.` : 'Save did not work on this phone. Use Email / share instead.', true);
+  }
+}
+// ---------- Email: the app posts the G-code to Mike's Google Apps Script, which emails it as an attachment
+const MK = 'tds.mail';
+let mail = {}; try { mail = JSON.parse(TDS_LS.getItem(MK) || '{}') || {}; } catch (e) { mail = {}; }
+const saveMail = () => { try { TDS_LS.setItem(MK, JSON.stringify(mail)); } catch (e) {} };
+const mMsg = (t, bad) => { $('mMsg').textContent = t; $('mMsg').classList.toggle('err', !!bad); };
+function sheetView() {
+  const ready = !!(mail.url && mail.pin && mail.people);
+  $('setup').style.display = ready ? 'none' : 'block'; $('send').style.display = ready ? 'flex' : 'none';
+  $('send').style.flexDirection = 'column'; $('send').style.gap = '12px';
+  if (!ready) { $('mUrl').value = mail.url || ''; $('mPin').value = mail.pin || ''; return; }
+  const last = mail.last || [];
+  $('mWho').innerHTML = mail.people.map((p, i) => `<label><input type="checkbox" data-i="${i}" ${last.includes(p.email) ? 'checked' : ''}>${esc(p.name)}</label>`).join('');
+  $('mOther').value = mail.other || '';
+  $('mFile').textContent = st.res ? `${fileOut()} · ${n1(st.res.partW / 25.4)} × ${n1(st.res.partH / 25.4)} in · ${st.res.material.label}` : '';
+}
+function openSheet() { mMsg(''); sheetView(); $('sheet').classList.add('on'); }
+function closeSheet() { $('sheet').classList.remove('on'); }
+$('shareBtn').addEventListener('click', () => { if (st.res) openSheet(); });
+for (const b of document.querySelectorAll('.mClose')) b.addEventListener('click', closeSheet);
+$('sheet').addEventListener('click', e => { if (e.target === $('sheet')) closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); closeTest(); closeHow(); closeSetup(); $('shapeSheet').classList.remove('on'); } });
+$('mReset').addEventListener('click', () => { delete mail.people; saveMail(); sheetView(); });
+const findUrl = t => { const m = String(t || '').match(/https:\/\/script\.google(?:usercontent)?\.com\/[^\s"'<>]+/); return m ? m[0].replace(/[).,;]+$/, '') : String(t || '').trim(); };
+$('mUrl').addEventListener('paste', () => setTimeout(() => { $('mUrl').value = findUrl($('mUrl').value); }, 0));
+$('mConnect').addEventListener('click', () => connectMail(findUrl($('mUrl').value), $('mPin').value.replace(/\s+/g, '')));
+async function connectMail(url, pin) {
+  $('mUrl').value = url; $('mPin').value = pin;
+  if (/@/.test(url) && !/^https:/.test(url)) { mMsg("That's an email address. This box needs the sender script's Web app URL (starts with https://script.google.com/macros/s/). Recipients are picked on the next screen.", true); return; }
+  if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { mMsg('The sender script URL starts with https://script.google.com/macros/s/ and ends with /exec.', true); return; }
+  if (!pin) { mMsg('Enter the PIN.', true); return; }
+  mMsg('Connecting…');
+  try {
+    const r = await (await fetch(url + (url.includes('?') ? '&' : '?') + 'pin=' + encodeURIComponent(pin))).json();
+    if (!r.ok) throw new Error(r.error || 'Not accepted.');
+    mail = Object.assign(mail, { url, pin, people: (r.people || []).filter(p => p && p.email).map(p => ({ name: String(p.name || p.email), email: String(p.email) })) });
+    if (!mail.last) mail.last = mail.people.slice(0, 1).map(p => p.email);
+    saveMail(); mMsg(''); sheetView();
+    return true;
+  } catch (err) { mMsg('Could not connect: ' + (err.message || 'no answer') + '. Check the link and PIN, and that you have signal.', true); }
+}
+// One-tap setup link: <app>/#connect=<web app url>&pin=<pin>. The hash never reaches a server and is wiped right away.
+(() => {
+  const h = location.hash.slice(1); if (!h.startsWith('connect=')) return;
+  const q = new URLSearchParams(h); const url = findUrl(q.get('connect')), pin = (q.get('pin') || '').replace(/\s+/g, '');
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  if (!url || !pin) return;
+  openSheet(); $('setup').style.display = 'block'; $('send').style.display = 'none';
+  connectMail(url, pin).then(ok => { if (ok) say('Email is set up on this phone.'); });
+})();
+$('mSend').addEventListener('click', async () => {
+  if (!st.res) return;
+  const picked = [...$('mWho').querySelectorAll('input:checked')].map(x => mail.people[+x.dataset.i].email);
+  const other = $('mOther').value.split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
+  const bad = other.filter(x => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));
+  if (bad.length) { mMsg(`"${bad[0]}" doesn't look like an email address.`, true); return; }
+  const to = [...new Set(picked.concat(other))];
+  if (!to.length) { mMsg('Pick someone, or type an address.', true); return; }
+  const r0 = st.res, name = fileOut();
+  const made = PO.madeFor(r0.gcode);
+  const summary = (made ? `FOR ${PO.PRESETS[made].label} TABLES ONLY. This format has not been run on a real table yet.\n` : '') + (G.isFireControl(r0.gcode) ? 'FOR THE LANGMUIR TABLE: load it in FireControl, not OpenBuilds CONTROL.\n' : '') + `${name}\nPart ${n1(r0.partW / 25.4)} x ${n1(r0.partH / 25.4)} in, ${r0.nParts} part(s), ${r0.nHoles} hole(s), ${r0.sim.pierces.length} pierces\n${r0.material.label}, ${typeof r0.F === 'number' ? feedTxt(r0.F) : 'F' + r0.F}${r0.material.ok ? '' : ' (feed not confirmed)'}, about ${n1(r0.sim.min, 1)} min\nFrom: ${st.file}` + (r0.warnings.length ? '\n\nWarnings:\n- ' + r0.warnings.join('\n- ') : '');
+  $('mSend').disabled = true; mMsg('Sending…');
+  try {
+    const res = await fetch(mail.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ pin: mail.pin, to, filename: name, gcode: outText(), summary }) });
+    const r = await res.json();
+    if (!r.ok) throw new Error(r.error || 'Not sent.');
+    mail.last = picked; mail.other = $('mOther').value.trim(); saveMail();
+    mMsg(''); closeSheet(); say(`Emailed ${name} to ${to.join(', ')}.`);
+  } catch (err) { mMsg('Not sent: ' + (err.message || 'no answer') + '. If you have no signal, use Save and email it later.', true); }
+  finally { $('mSend').disabled = false; }
+});
+$('copyBtn').addEventListener('click', async () => {
+  if (!st.res) return;
+  try { await navigator.clipboard.writeText(st.res.gcode); $('msg').textContent = 'G-code copied.'; }
+  catch (e) { $('msg').textContent = 'Copy was blocked. Open "G-code" below and copy it from there.'; $('msg').classList.add('err'); }
+});
+
+// ---------- test cut: makes a known part, then adjusts this table's settings from how it came out
+const TEST_SQ = 3, TEST_HOLE = 1;
+let testPick = '';
+const closeTest = () => $('testSheet').classList.remove('on');
+const amps = k => MATS()[k].amps;
+const sizeTxt = k => ({ '16ga': 'about 0.060 in', '14ga': 'about 0.075 in', '12ga': 'about 0.105 in', '1/8al': '0.125 in', '1/8': '0.125 in', '3/16': '0.188 in', '1/4': '0.250 in' }[k]);
+function saveTune(ch) { tune[mat] = Object.assign({}, tune[mat], ch); store('tune', JSON.stringify(tune)); }
+function loadTest() {
+  feedCustom = false; saveFeed();
+  for (const k of ['pierce']) $(k).value = '';
+  if (!isTDS()) store('adv', JSON.stringify(Object.assign(recallObj('adv'), { pierce: '' })));
+  zOff = false; store('zoff', '0');
+  $('copies').value = 1; st.extras = []; drawExtras();
+  Object.assign(st, { keep: [], full: null, parsed: SH.make('square', { size: TEST_SQ, hole: TEST_HOLE }), gtext: null, kind: 'shape', test: true, file: 'Test square ' + mat.replace('/', '-') + '.dxf', sample: false, scale: 1, rotate: 0, closeGaps: 0, units: 'auto' });
+  $('units').value = 'auto'; $('units').disabled = true; $('pname').value = 'test_' + mat.replace('/', '-'); $('fileName').textContent = 'Test cut';
+  drawMats(); run(); drawTest();
+}
+function drawTest() {
+  const M = mset(mat);
+  $('testIntro').textContent = `For the ${E.TABLES[table].label}${isLM() ? ' (FireControl)' : isTDS() ? ' (OpenBuilds)' : ' format'}. A 3 in square with a 1 in hole. Cut it, tell the app how it went, and it fixes its own settings.`;
+  $('testMats').innerHTML = Object.keys(MATS()).map(k => `<button type="button" data-m="${k}" aria-pressed="${k === mat}">${esc(MATS()[k].label)}<span class="u">${sizeTxt(k)}</span></button>`).join('');
+  $('testSet').textContent = `${sent().feed ? feedTxt(M.F) + ', ' : ''}${sent().pierce ? `pierce ${n1(M.pierce)} s, ` : ''}kerf ${$('kerf').value} ${inUI() ? 'in' : 'mm'}.` + (M.ok ? ' Marked good.' : '');
+  $('testWarn').textContent = untested();
+  $('testSteps').innerHTML = TDSHowTo.testSteps(table, amps(mat)).map(x => `<li>${esc(x)}</li>`).join('');
+  $('testPicks').innerHTML = TDSHowTo.results.map(r => `<button type="button" data-r="${r.id}" aria-pressed="${r.id === testPick}">${esc(r.t)}<small>${esc(r.s)}</small></button>`).join('');
+  drawFix();
+}
+function drawFix() {
+  const M = mset(mat), r = TDSHowTo.results.find(x => x.id === testPick), box = $('testFix');
+  if (!r) { box.innerHTML = ''; return; }
+  const list = (r.check || []).length ? `<p><b>Check first</b></p><ul>${r.check.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+  const ps = n1(Math.min(5, M.pierce + 0.2)), fd = M.F * (r.feed || 1);
+  if (r.size) box.innerHTML = `<p>Measure across the square and across the hole, away from where the cut started.</p>
+      <div class="row"><div class="unit"><input type="number" id="tSq" inputmode="decimal" step="any" placeholder="3.000" aria-label="Square size in inches"><span>in</span></div><div class="unit"><input type="number" id="tHo" inputmode="decimal" step="any" placeholder="1.000" aria-label="Hole size in inches"><span>in</span></div></div>
+      <p class="note">Square on the left, hole on the right.</p><button type="button" class="pri" data-do="size">Fix the size</button>`;
+  else if (r.id === 'good') box.innerHTML = `<p>${esc(MATS()[mat].label)} will show as good on this phone.</p><button type="button" class="pri" data-do="good">Mark it good</button>`;
+  else if (r.feed && !sent().feed || r.pierce && !sent().pierce) box.innerHTML = list + `<p>Then change it in ${esc(PO.PRESETS[table].soft)}, because this table's files don't carry that setting. ${r.feed ? `Try a speed about 10% ${r.feed > 1 ? 'faster' : 'slower'}.` : 'Add 0.2 s to the pierce delay.'} Cut the same test file again.</p>`;
+  else box.innerHTML = list + (r.feed ? `<p>Then change the speed from ${feedTxt(M.F)} to <b>${feedTxt(Math.round(fd))}</b>.</p><button type="button" class="pri" data-do="feed">Use the new speed</button>`
+    : r.pierce ? `<p>Then change the pierce delay from ${n1(M.pierce)} to <b>${ps} s</b>.</p><button type="button" class="pri" data-do="pierce">Use the new delay</button>` : '');
+}
+const done = t => { testPick = ''; loadTest(); $('testFix').innerHTML = `<p><b>${esc(t)}</b></p>`; };
+$('testFix').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const M = mset(mat), r = TDSHowTo.results.find(x => x.id === testPick), again = ' Save the test file again and cut another one.';
+  if (b.dataset.do === 'feed') { const f = Math.round(M.F * r.feed); saveTune({ feed: f, ok: false }); done(`Speed is now ${feedTxt(f)}.` + again); }
+  if (b.dataset.do === 'pierce') { const p = +n1(Math.min(5, M.pierce + 0.2)); saveTune({ pierce: p, ok: false }); done(`Pierce delay is now ${p} s.` + again); }
+  if (b.dataset.do === 'good') { saveTune({ feed: M.F, pierce: M.pierce, ok: true }); done('Marked good. You can cut real parts with these settings.'); }
+  if (b.dataset.do === 'size') {
+    const q = parseFloat($('tSq').value), h = parseFloat($('tHo').value), k0 = parseFloat($('kerf').value) * LU() / 25.4;
+    const say2 = t => { let p = $('testFix').querySelector('.err'); if (!p) { p = document.createElement('p'); p.className = 'err'; $('testFix').append(p); } p.textContent = t; };
+    if (!(q > 0 && h > 0)) { say2('Type both sizes.'); return; }
+    const c = TDSHowTo.kerfFrom(q, h, k0, TEST_SQ, TEST_HOLE);
+    if (c.err) { say2(c.err); return; }
+    const v = inUI() ? n1(c.kerf, 4) : n1(c.kerf * 25.4, 3);
+    $('kerf').value = v; tune.kerf = v * LU(); store('tune', JSON.stringify(tune));
+    if (!isTDS()) store('adv', JSON.stringify(Object.assign(recallObj('adv'), { kerf: v })));
+    done(`Kerf is now ${v} ${inUI() ? 'in' : 'mm'} for every metal on this table.` + again);
+  }
+});
+$('testPicks').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; testPick = b.dataset.r; drawTest(); $('testFix').scrollIntoView({ block: 'nearest' }); });
+$('testMats').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; mat = b.dataset.m; store('mat', mat); testPick = ''; $('testMsg').textContent = ''; loadTest(); });
+$('testBtn').addEventListener('click', () => { testPick = ''; $('testMsg').textContent = ''; loadTest(); $('testSheet').classList.add('on'); });
+$('testClose').addEventListener('click', closeTest);
+$('testSheet').addEventListener('click', e => { if (e.target === $('testSheet')) closeTest(); });
+$('testSave').addEventListener('click', async () => { await saveFile(); $('testMsg').textContent = $('msg').textContent; $('testMsg').className = $('msg').className; });
+$('testMail').addEventListener('click', () => { closeTest(); openSheet(); });
+$('testReset').addEventListener('click', () => {
+  delete tune[mat]; delete tune.kerf; store('tune', JSON.stringify(tune));
+  if (!isTDS()) store('adv', JSON.stringify(Object.assign(recallObj('adv'), { kerf: '', pierce: '' })));
+  $('kerf').value = n1(E.TABLES[table].kerf / LU(), 3);
+  done(`${MATS()[mat].label} and the kerf are back to the starting settings.`);
+});
+
+// ---------- how to: short clips plus steps. Clips are separate small files, kept for offline use by sw.js;
+// a single-file copy of the app can carry them inline as window.TDS_CLIPS = { name: 'data:video/mp4;base64,...' }.
+const clipUrls = {};
+async function clipUrl(n) {       // fetched whole, then played from memory: iPhones refuse offline video served any other way
+  if (window.TDS_CLIPS && window.TDS_CLIPS[n]) return window.TDS_CLIPS[n];
+  if (!clipUrls[n]) { const r = await fetch('howto/' + n + '.mp4'); if (!r.ok) throw new Error('missing'); clipUrls[n] = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'video/mp4' })); }
+  return clipUrls[n];
+}
+const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clipIO = new IntersectionObserver(es => es.forEach(async x => {
+  const v = x.target;
+  if (!x.isIntersecting) { v.pause(); return; }
+  if (!v.src) { try { v.src = await clipUrl(v.dataset.c); } catch (e) { v.hidden = true; return; } }
+  if (!calm && $('how').classList.contains('on')) v.play().catch(() => { v.controls = true; });
+}), { threshold: 0.5 });
+function openHow(id) {
+  $('howBody').innerHTML = TDSHowTo.page(table).map(g => `<h3>${esc(g.h)}</h3><div class="clips">` + g.clips.map(c =>
+    `<div class="clip" id="clip-${c.c}"><video data-c="${c.c}" muted loop playsinline preload="none" aria-label="${esc(c.t)}"${calm ? ' controls' : ''}></video><h4>${esc(c.t)}</h4><ol>${c.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`).join('') + '</div>').join('');
+  clipIO.disconnect(); $('how').classList.add('on'); $('how').scrollTop = 0;
+  for (const v of $('howBody').querySelectorAll('video')) { v.muted = true; v.onclick = () => (v.paused ? v.play().catch(() => {}) : v.pause()); clipIO.observe(v); }
+  if (id) { const el = $('clip-' + id); if (el) el.scrollIntoView(); }
+}
+const closeHow = () => { $('how').classList.remove('on'); for (const v of $('howBody').querySelectorAll('video')) v.pause(); };
+$('howBtn').addEventListener('click', () => openHow());
+$('howClose').addEventListener('click', closeHow);
+$('testHow').addEventListener('click', () => openHow('metal'));
+run();
+}
+</script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}</script>
+</body>
+</html>
