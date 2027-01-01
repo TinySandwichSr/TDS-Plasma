@@ -1337,15 +1337,17 @@ ol.steps li::marker{font-weight:700;color:var(--acc)}
     if (!kept.length) throw new Error('The picked part is no longer there. Tap Show all.');
     let safeZ = null;
     walk(lines, { line: (i, L) => { if (L && L.g.includes(0) && !L.special && L.W.Z !== undefined && (safeZ === null || L.W.Z > safeZ)) safeZ = L.W.Z; } });
-    if (isFireControl(text)) safeZ = null;      // its Z zero isn't known until the first touch-off, so no Z move before that
+    const noZ = isFireControl(text); if (noZ) safeZ = null;      // its Z zero isn't known until the first touch-off, so no Z move before that
     const out = lines.slice(0, B[0].start);
     if (kept[0] !== B[0] && safeZ !== null) out.push('G0 Z' + safeZ + ' (safe height - parts left out)');
     // the first M3 often carries the S word (M3 S1000) and later ones don't: carry it over if that block was dropped
     const s0 = (splitLine(lines[B[0].m3]).words.find(w => w.L === 'S') || {}).v;
     for (const b of kept) {
       const seg = lines.slice(b.start, b.end + 1);
+      if (noZ && b === kept[0] && kept[0] !== B[0])      // drop the lift left over from the cut before it
+        while (seg.length && !/[XY]/i.test(splitLine(seg[0]).code) && !splitLine(seg[0]).words.some(w => w.L === 'M')) seg.shift();
       if (b === kept[0] && kept[0] !== B[0] && s0 !== undefined) {
-        const k = b.m3 - b.start, w = splitLine(seg[k]).words;
+        const k = b.m3 - b.start - (b.end + 1 - b.start - seg.length), w = splitLine(seg[k]).words;
         if (!w.some(x => x.L === 'S')) seg[k] = seg[k].replace(/M0*[34](?![\d.])/i, m => m + ' S' + s0);
       }
       out.push(...seg);
