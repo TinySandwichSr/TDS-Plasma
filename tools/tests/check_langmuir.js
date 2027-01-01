@@ -38,4 +38,5 @@ if(real.length){const S=new Set(),P=new Set();for(const t of real){const a=shape
   const bad=new Set();a.forEach((x,i)=>{if(!S.has(x))bad.add(x);if(i&&!P.has(a[i-1]+' > '+x))bad.add(a[i-1]+' > '+x)});console.log('vs',real.length,'real files:',f,'THC',thc,a.length,'lines, unseen:',[...bad])}}
 const r=N.convert(N.parseDXF(fs.readFileSync(D+'nest_in.dxf','utf8')),{table:'langmuir',material:'16ga'});
 const t=GN.transform(r.gcode,{feed:80*25.4,keep:[1],rotate:90,margin:6.35});console.log('edit:',t.nParts,chk(t,true,true),t.gcode.trim().split('\n').at(-1));
+{const bad=[];const nb=GN.transform(r.gcode,{}).nParts;for(let k=0;k<nb;k++){const L=GN.transform(r.gcode,{keep:[k],margin:6.35}).gcode.split('\n');const p=L.findIndex(l=>/^G38/.test(l));if(L.slice(0,p).some(l=>/^G0.*Z/.test(l)))bad.push(k)}console.log('picked parts',nb,'with a Z move before the first touch-off:',bad)}
 const sz=GN.stripZ(r.gcode).text;console.log('strip leaves Z:',/^G\S* .*Z|^H1/m.test(sz));
