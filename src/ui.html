@@ -280,8 +280,8 @@ const E = window.TDSPlasma, T = window.TDSImport, G = window.TDSGcode, $ = id =>
 const SH = window.TDSShapes;
 const st = { keep: [], parts: [], full: null, parsed: SH.make('gear', {}), kind: 'shape', file: 'Gear.dxf', sample: true, scale: 1, rotate: 0, closeGaps: 0, units: 'auto', extras: [], res: null, base: null };
 // Which table the G-code is for. Every other saved setting is kept separately per table.
-let table = 'tds';
-try { if (localStorage.getItem('tds.table') === 'langmuir') table = 'langmuir'; } catch (e) {}
+let table = window.TDS_BETA ? 'langmuir' : 'tds';     // the test page starts on the Langmuir
+try { const t = localStorage.getItem('tds.table'); if (E.TABLES[t]) table = t; } catch (e) {}
 const isLM = () => table === 'langmuir', MATS = () => E.TABLES[table].materials;
 const K = k => (isLM() ? 'tds.lm.' : 'tds.') + k;
 const store = (k, v) => { try { localStorage.setItem(K(k), v); } catch (e) {} };
