@@ -45,17 +45,31 @@
     return [x0 + dx / 2 + sgn * h * dy / d, y0 + dy / 2 - sgn * h * dx / d];
   }
 
+  // What turns the torch on and off. M3 and M5, except in the formats from posts.js that use other codes.
+  const isTorchmate = head => /^\s*G7[01]\b/m.test(head) && /^\s*M64\b/m.test(head);      // .gm files carry no notes
+  function torchCodes(lines) {
+    const head = lines.slice(0, 60).join('\n'), f = (/^\s*[(;]\s*FORMAT (\w+) - for /m.exec(head) || [])[1], has = (w, L, v) => w.some(x => x.L === L && x.v === v);
+    if (f === 'avid') return [w => has(w, 'M', 62) && has(w, 'P', 3), w => has(w, 'M', 63) && has(w, 'P', 3)];
+    if (f === 'tormach') return [w => has(w, 'G', 16), w => has(w, 'M', 205)];
+    if (f === 'wincnc') return [w => has(w, 'M', 61), w => has(w, 'M', 62)];
+    if (f === 'torchmate4') return [(w, raw) => has(w, 'M', 50) || /^\(TORCH ON/.test(raw), (w, raw) => has(w, 'M', 51) || /^\(TORCH OFF/.test(raw)];
+    if (isTorchmate(head)) return [w => has(w, 'M', 64), w => has(w, 'M', 65)];
+    return [w => has(w, 'M', 3) || has(w, 'M', 4), w => has(w, 'M', 5)];
+  }
+
   // Walk the program. onMove(type, x0, y0, x1, y1, words, torch, cw) for every XY move (program units).
   function walk(lines, cb) {
     let x = 0, y = 0, mode = 1, abs = true, torch = false, inch = false, feed = 0;
+    const [isOn, isOff] = torchCodes(lines);
     lines.forEach((raw, idx) => {
       const { words } = splitLine(raw);
-      if (!words.length) { cb.line && cb.line(idx, null); return; }
+      const on = isOn(words, raw), off = isOff(words, raw);
+      if (!words.length && !on && !off) { cb.line && cb.line(idx, null); return; }
       const g = words.filter(w => w.L === 'G').map(w => w.v);
       for (const v of g) {
         if (v === 0 || v === 1 || v === 2 || v === 3) mode = v;
         if (v === 90) abs = true; if (v === 91) abs = false;
-        if (v === 20) inch = true; if (v === 21) inch = false;
+        if (v === 20 || v === 70) inch = true; if (v === 21 || v === 71) inch = false;
         if (v === 38.2 || v === 38.3 || v === 38.4 || v === 38.5) mode = -1;   // probe: not an XY move
       }
       const M = words.filter(w => w.L === 'M').map(w => w.v);
@@ -68,9 +82,9 @@
         move = { x0: x, y0: y, x1: nx, y1: ny, mode, torch, feed };
         x = nx; y = ny;
       }
-      cb.line && cb.line(idx, { words, W, g, M, move, abs, inch, special, torchBefore: torch });
-      if (M.includes(3) || M.includes(4)) { torch = true; cb.pierce && cb.pierce(x, y, inch); }
-      if (M.includes(5)) torch = false;
+      cb.line && cb.line(idx, { words, W, g, M, on, off, move, abs, inch, special, torchBefore: torch });
+      if (on) { torch = true; cb.pierce && cb.pierce(x, y, inch); }
+      if (off) torch = false;
     });
   }
 
@@ -81,7 +95,7 @@
       line: (i, L) => {
         if (!L) return;
         if (firstXY < 0 && L.move) firstXY = i;
-        if (L.M.includes(3) || L.M.includes(4)) cur = { start: prevEnd + 1, m3: i, pts: [], arcs: [] };
+        if (L.on) cur = { start: prevEnd + 1, m3: i, pts: [], arcs: [] };
         const m = L.move;
         if (cur && m && m.torch) {
           if (!cur.pts.length) cur.pts.push([m.x0, m.y0]);
@@ -91,7 +105,7 @@
           }
           cur.pts.push([m.x1, m.y1]);
         }
-        if (cur && L.M.includes(5)) { cur.end = i; B.push(cur); prevEnd = i; cur = null; }
+        if (cur && L.off) { cur.end = i; B.push(cur); prevEnd = i; cur = null; }
       },
     });
     if (B.length) B[0].start = Math.max(0, Math.min(B[0].m3, firstXY >= 0 ? firstXY : B[0].m3));
@@ -117,7 +131,8 @@
   const isFireControl = text => /^\s*\(v\d+(\.\d+)?-\w+\)/i.test(text);
 
   // Formats where Z zero isn't known until the first touch-off: FireControl, and the other tables' files from posts.js
-  const zUnknown = text => isFireControl(text) || /^\s*[(;]\s*FORMAT \w+ - for /m.test(text.slice(0, 1500)) || zeroThenProbe(text);
+  const marked = text => /^\s*[(;]\s*FORMAT \w+ - for /m.test(text.slice(0, 1500));
+  const zUnknown = text => isFireControl(text) || marked(text) || zeroThenProbe(text);
   // The same files saved with comments off: Z is zeroed where the torch is, then probed, with no Z move before that
   const zeroThenProbe = text => {
     let zeroed = false;
@@ -145,7 +160,7 @@
     for (const b of kept) {
       const seg = lines.slice(b.start, b.end + 1);
       if (noZ && b === kept[0] && kept[0] !== B[0])      // drop the lift left over from the cut before it
-        while (seg.length && !/[XY]/i.test(splitLine(seg[0]).code) && !splitLine(seg[0]).words.some(w => w.L === 'M')) seg.shift();
+        while (seg.length && !splitLine(seg[0]).words.some(w => w.L === 'X' || w.L === 'Y' || (w.L === 'M' && !marked(text)))) seg.shift();
       if (b === kept[0] && kept[0] !== B[0] && s0 !== undefined) {
         const k = b.m3 - b.start - (b.end + 1 - b.start - seg.length), w = splitLine(seg[k]).words;
         if (!w.some(x => x.L === 'S')) seg[k] = seg[k].replace(/M0*[34](?![\d.])/i, m => m + ' S' + s0);
@@ -195,7 +210,7 @@
     walk(lines, {
       line: (i, L) => {
         if (!L) return;
-        if (inchSeen === null && L.g.some(v => v === 20 || v === 21)) inchSeen = L.inch;
+        if (inchSeen === null && L.g.some(v => v === 20 || v === 21 || v === 70 || v === 71)) inchSeen = L.inch;
         if (!L.abs && L.move) relSeen = true;
         if (L.special && ('X' in L.W || 'Y' in L.W)) specialXY++;
         const m = L.move; if (!m || !m.torch || m.mode === 0) return;
@@ -208,7 +223,7 @@
       },
       pierce: (x, y) => grow(R(x, y)),
     });
-    if (!cuts) throw new Error('No cutting moves found (nothing between torch on M3 and torch off M5). Is this a plasma program?');
+    if (!cuts) throw new Error('No cutting moves found (nothing between torch on and torch off). Is this a plasma program?');
     if (relSeen) throw new Error('This program uses incremental moves (G91). Only absolute programs (G90) can be edited.');
     const inch = !!inchSeen, U = inch ? 25.4 : 1;
     if (specialXY) warn.push(`${specialXY} line(s) with machine or offset moves (G53/G28/G10/G92) were left unchanged.`);
@@ -256,7 +271,7 @@
     if (feedOut && !feedChanged) warn.push('No cut feed (F on a G1 after torch on) was found to replace; the file\'s feeds were kept.');
     if (o.pierce && !pierceChanged) warn.push('No pierce delay (G4 P..) was found to replace.');
     if (o.scale !== 1) warn.push(`Scaled ${+(o.scale * 100).toFixed(2)}%: the kerf allowance already in this file was scaled too, so parts come out about ${Math.abs((o.scale - 1) * 0.55).toFixed(2)} mm per side ${o.scale > 1 ? 'big' : 'small'} (with a 1.1 mm kerf). Re-make it from the drawing if that matters.`);
-    if (o.scale !== 1 || o.rotate) out.splice(out.findIndex(l => l.trim()) + 1, 0, isFireControl(text)
+    if ((o.scale !== 1 || o.rotate) && !isTorchmate(text.slice(0, 1500))) out.splice(out.findIndex(l => l.trim()) + 1, 0, isFireControl(text)
       || zUnknown(text) ? note(text, `Edited, scaled ${+(o.scale * 100).toFixed(2)} percent, rotated ${+o.rotate.toFixed(2)} deg`)
       : `(Edited by TDS Plasma app: scaled ${+(o.scale * 100).toFixed(2)}%, rotated ${+o.rotate.toFixed(2)} deg, re-zeroed)`);
     if (feedChanged && isFireControl(text)) {     // FireControl reads the top cut speed from the last line

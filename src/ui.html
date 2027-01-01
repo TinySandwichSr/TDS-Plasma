@@ -100,7 +100,7 @@ ol.steps li::marker{font-weight:700;color:var(--acc)}
 </head>
 <body>
 <header><h1>TDS Plasma</h1><span class="file" id="fileName">Gear (sample)</span>
-<button type="button" id="shapesBtn" class="hdr">Shapes</button><button class="pri" id="openBtn" type="button">Open file</button><input type="file" id="fileIn" accept=".dxf,.svg,.stl,.gcode,.nc,.tap,.ngc,.txt,.DXF,.SVG,.STL,.NC,.GCODE,.TAP,application/dxf,image/vnd.dxf,image/svg+xml,model/stl,application/sla,*/*"></header>
+<button type="button" id="shapesBtn" class="hdr">Shapes</button><button class="pri" id="openBtn" type="button">Open file</button><input type="file" id="fileIn" accept=".dxf,.svg,.stl,.gcode,.nc,.tap,.ngc,.gm,.fgc,.txt,.DXF,.SVG,.STL,.NC,.GCODE,.TAP,application/dxf,image/vnd.dxf,image/svg+xml,model/stl,application/sla,*/*"></header>
 <main>
   <section class="view" id="view" aria-label="Backplot preview">
     <canvas id="cv"></canvas>
@@ -481,6 +481,7 @@ $('extraList').addEventListener('click', e => {
 });
 // does this table's format have anything to switch for height control?
 const hasTHC = () => isLM() || (isOther() && (table === 'plasmac' || !!SP().thcOn));
+const sent = () => (isOther() ? PO.sends(SP()) : { feed: true, pierce: true, heights: true });      // cut settings that really go into this table's files
 const autoZ = () => isOther() && !!PO.PRESETS[table].auto;      // the control software does touch-off and heights itself
 function opts(extra) {
   const num = id => { const v = parseFloat($(id).value); return isFinite(v) && v > 0 ? v : undefined; };
@@ -501,7 +502,7 @@ function run() {
   for (const b of $('mats').children) b.setAttribute('aria-pressed', b.dataset.m === cur);
   const M = mset(cur);
   $('thcBox').hidden = !hasTHC() || zOff || gm;
-  $('zBox').hidden = autoZ(); $('lmHeights').hidden = isTDS() || table === 'arcdroid';
+  $('zBox').hidden = autoZ(); $('lmHeights').hidden = isTDS() || !sent().heights;
   for (const b of $('thcSeg').children) b.setAttribute('aria-pressed', (b.dataset.h === 'on') === thc);
   $('nestBox').hidden = gm;
   for (const b of $('feedSeg').children) b.setAttribute('aria-pressed', (b.dataset.f === 'custom') === feedCustom);
@@ -512,7 +513,7 @@ function run() {
     fn.textContent = !feedCustom ? '' : f ? (!isTDS() ? `Cutting at ${feedTxt(f)}` : `Cutting at F${f} mm/min (${(f / 25.4).toFixed(1)} in/min)`) + (M ? `, material default is ${feedTxt(M.F)}.` : '.') + (f > 6000 ? ' That is very fast for plasma; check the number.' : f < 200 ? ' That is very slow; check the number.' : '')
       : 'Type a feed rate. Until then the material feed is used.'; }
   if (gm && !M) $('matNote').textContent = "Editing a G-code file: its feeds, pierce delay and heights are kept. Pick a material to swap in that material's feed and pierce delay (heights stay as in the file).";
-  else if (!isTDS()) $('matNote').textContent = `${M.note}: PrimeWeld CUT60 at about ${M.amps} A. Pierce ${M.pierce} s` + (table === 'arcdroid' ? '. ' : `, pierce height ${n1(M.ph / LU(), 3)} ${inUI() ? 'in' : 'mm'}, cut height ${n1(M.ch / LU(), 3)} ${inUI() ? 'in' : 'mm'}. `) + `${isOther() && !M.tuned ? "A different cutter needs its own numbers. Use the chart in its book. " : ''}${M.ok ? 'This cut good in a test cut.' : M.tuned ? 'Adjusted from a test cut, not marked good yet.' : 'Starting points only. Run a test cut first.'}` + (gm ? ' Only feed and pierce delay are swapped into this G-code; heights stay as in the file.' : '');
+  else if (!isTDS()) $('matNote').textContent = `${M.note}: PrimeWeld CUT60 at about ${M.amps} A` + (sent().pierce ? `. Pierce ${M.pierce} s` : '') + (!sent().heights ? '. ' : `, pierce height ${n1(M.ph / LU(), 3)} ${inUI() ? 'in' : 'mm'}, cut height ${n1(M.ch / LU(), 3)} ${inUI() ? 'in' : 'mm'}. `) + `${isOther() && !M.tuned ? "A different cutter needs its own numbers. Use the chart in its book. " : ''}${M.ok ? 'This cut good in a test cut.' : M.tuned ? 'Adjusted from a test cut, not marked good yet.' : 'Starting points only. Run a test cut first.'}` + (gm ? ' Only feed and pierce delay are swapped into this G-code; heights stay as in the file.' : '');
   else $('matNote').textContent = `${M.note}. Pierce ${M.pierce} s, pierce height ${M.ph} mm, cut height ${M.ch} mm.` + (M.ok ? '' : ' Feed is a starting point, not confirmed on the table.') + (gm ? ' Only feed and pierce delay are swapped into this G-code; heights stay as in the file.' : '');
   try {
     if (gm) {
@@ -570,7 +571,7 @@ function run() {
     <div><span class="big">${r.nParts} / ${r.nHoles}</span><small>Parts / holes · ${r.sim.pierces.length} pierces</small></div>
     <div><span class="big">${n1(r.sim.min, 1)} min</span><small>${n1(r.sim.cutIn, 0)} in of cut at ${typeof r.F === 'number' ? feedTxt(r.F) : 'F' + r.F}${r.material.ok ? '' : ' (guess)'}</small></div>`;
   const w = [];
-  if (st.test) w.push(['', 'This is the test cut: a 3 in square with a 1 in hole.' + (!isTDS() ? ' Height control is left off for it.' : '')]);
+  if (st.test) w.push(['', 'This is the test cut: a 3 in square with a 1 in hole.' + (isTDS() ? '' : autoZ() && !hasTHC() ? ` If the table has height control, turn it off in ${PO.PRESETS[table].soft} for this test.` : ' Height control is left off for it.')]);
   if (st.wrongTable) w.push(['bad', st.wrongTable]);
   if (r.sim.issues.length) for (const i of r.sim.issues) w.push(['bad', i]);
   else w.push(['good', 'Checks passed: no torch-on rapids and no torch-off feed moves.']);
@@ -743,7 +744,7 @@ for (const id of ['pierce', 'kerf', 'lead', 'ph', 'ch', 'sb', 'pname']) $(id).ad
 
 // ---------- output
 // Langmuir files get their own name ending so the two tables' files can't be mixed up; FireControl opens .nc
-const outText = () => (G.isFireControl(st.res.gcode) || (isOther() && ['mach3', 'uccnc'].includes(table)) ? st.res.gcode.replace(/\r?\n/g, '\r\n') : st.res.gcode);   // Windows line ends, as Langmuir's post writes
+const outText = () => (G.isFireControl(st.res.gcode) || (isOther() && ['mach3', 'uccnc', 'avid', 'wincnc', 'torchmate4'].includes(table)) ? st.res.gcode.replace(/\r?\n/g, '\r\n') : st.res.gcode);   // Windows line ends, as Langmuir's post writes
 const fileOut = () => {
   const n = ($('pname').value.trim() || baseName(st.file)).replace(/[^\w .-]/g, '').trim() || 'part';
   const made = st.res && PO.madeFor(st.res.gcode) || (isOther() && st.kind !== 'gcode' ? table : '');
@@ -872,7 +873,7 @@ function drawTest() {
   const M = mset(mat);
   $('testIntro').textContent = `For the ${E.TABLES[table].label}${isLM() ? ' (FireControl)' : isTDS() ? ' (OpenBuilds)' : ' format'}. A 3 in square with a 1 in hole. Cut it, tell the app how it went, and it fixes its own settings.`;
   $('testMats').innerHTML = Object.keys(MATS()).map(k => `<button type="button" data-m="${k}" aria-pressed="${k === mat}">${esc(MATS()[k].label)}<span class="u">${sizeTxt(k)}</span></button>`).join('');
-  $('testSet').textContent = `${feedTxt(M.F)}, pierce ${n1(M.pierce)} s, kerf ${$('kerf').value} ${inUI() ? 'in' : 'mm'}.` + (M.ok ? ' Marked good.' : '');
+  $('testSet').textContent = `${sent().feed ? feedTxt(M.F) + ', ' : ''}${sent().pierce ? `pierce ${n1(M.pierce)} s, ` : ''}kerf ${$('kerf').value} ${inUI() ? 'in' : 'mm'}.` + (M.ok ? ' Marked good.' : '');
   $('testSteps').innerHTML = TDSHowTo.testSteps(table, amps(mat)).map(x => `<li>${esc(x)}</li>`).join('');
   $('testPicks').innerHTML = TDSHowTo.results.map(r => `<button type="button" data-r="${r.id}" aria-pressed="${r.id === testPick}">${esc(r.t)}<small>${esc(r.s)}</small></button>`).join('');
   drawFix();
@@ -886,6 +887,7 @@ function drawFix() {
       <div class="row"><div class="unit"><input type="number" id="tSq" inputmode="decimal" step="any" placeholder="3.000" aria-label="Square size in inches"><span>in</span></div><div class="unit"><input type="number" id="tHo" inputmode="decimal" step="any" placeholder="1.000" aria-label="Hole size in inches"><span>in</span></div></div>
       <p class="note">Square on the left, hole on the right.</p><button type="button" class="pri" data-do="size">Fix the size</button>`;
   else if (r.id === 'good') box.innerHTML = `<p>${esc(MATS()[mat].label)} will show as good on this phone.</p><button type="button" class="pri" data-do="good">Mark it good</button>`;
+  else if (r.feed && !sent().feed || r.pierce && !sent().pierce) box.innerHTML = list + `<p>Then change it in ${esc(PO.PRESETS[table].soft)}, because this table's files don't carry that setting. ${r.feed ? `Try a speed about 10% ${r.feed > 1 ? 'faster' : 'slower'}.` : 'Add 0.2 s to the pierce delay.'} Cut the same test file again.</p>`;
   else box.innerHTML = list + (r.feed ? `<p>Then change the speed from ${feedTxt(M.F)} to <b>${feedTxt(Math.round(fd))}</b>.</p><button type="button" class="pri" data-do="feed">Use the new speed</button>`
     : r.pierce ? `<p>Then change the pierce delay from ${n1(M.pierce)} to <b>${ps} s</b>.</p><button type="button" class="pri" data-do="pierce">Use the new delay</button>` : '');
 }
