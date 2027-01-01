@@ -1,11 +1,15 @@
 import sys, os, json, hashlib
 from PIL import Image, ImageDraw
 src, out = sys.argv[1], sys.argv[2]
-beta = len(sys.argv) > 3 and sys.argv[3] == 'beta'      # test page in a subfolder: own name, own offline cache
-NAME, PRE = ('TDS Plasma TEST', 'tds-test-') if beta else ('TDS Plasma', 'tds-plasma-')
+mode = sys.argv[3] if len(sys.argv) > 3 else ''
+tables = mode == 'tables'                 # public test page for every table: also keeps its settings apart from the live app's
+beta = mode == 'beta' or tables           # test page in a subfolder: own name, own offline cache
+NAME, PRE = ('TDS Plasma TEST', 'tds-tables-' if tables else 'tds-test-') if beta else ('TDS Plasma', 'tds-plasma-')
 h = open(src).read()
+if tables:      # same web address as the live app, so without this a setting changed here would change there too
+    h = h.replace('localStorage.', 'TDS_LS.')
 if beta:
-    h = h.replace('<title>TDS Plasma</title>', '<title>TDS Plasma TEST</title><script>window.TDS_BETA=1</script><meta name="robots" content="noindex">', 1).replace('<h1>TDS Plasma</h1>', '<h1>TDS Plasma TEST</h1>', 1)
+    h = h.replace('<title>TDS Plasma</title>', '<title>TDS Plasma TEST</title><script>' + ("window.TDS_BETA='tables';window.TDS_LS={getItem:k=>localStorage.getItem('tables.'+k),setItem:(k,v)=>localStorage.setItem('tables.'+k,v),removeItem:k=>localStorage.removeItem('tables.'+k)}" if tables else 'window.TDS_BETA=1') + '</script><meta name="robots" content="noindex">', 1).replace('<h1>TDS Plasma</h1>', '<h1>TDS Plasma TEST</h1>', 1)
 head = '''<link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">

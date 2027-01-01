@@ -262,6 +262,7 @@ ol.steps li::marker{font-weight:700;color:var(--acc)}
     <div class="seg" id="testMats" role="group" aria-label="Metal for the test cut"></div>
     <p class="note" id="testSet"></p>
     <h3>2. Get the file</h3>
+    <p class="note err" id="testWarn"></p>
     <div class="row"><button class="pri" type="button" id="testSave" style="flex:1">Save test file</button><button type="button" id="testMail">Email it</button></div>
     <div class="msg" id="testMsg" role="status"></div>
     <h3>3. Run it</h3>
@@ -1984,7 +1985,8 @@ const E = window.TDSPlasma, PO = window.TDSPosts, T = window.TDSImport, G = wind
 const SH = window.TDSShapes;
 const st = { keep: [], parts: [], full: null, parsed: SH.make('gear', {}), kind: 'shape', file: 'Gear.dxf', sample: true, scale: 1, rotate: 0, closeGaps: 0, units: 'auto', extras: [], res: null, base: null };
 // Which table the G-code is for. Every other saved setting is kept separately per table.
-let table = window.TDS_BETA ? 'langmuir' : 'tds';     // the test page starts on the Langmuir
+const ALLTEST = window.TDS_BETA === 'tables';        // the public test page for every table
+let table = ALLTEST ? 'grbl' : window.TDS_BETA ? 'langmuir' : 'tds';     // the Langmuir test page starts on the Langmuir
 try { const t = localStorage.getItem('tds.table'); if (E.TABLES[t]) table = t; } catch (e) {}
 const isLM = () => table === 'langmuir', isTDS = () => table === 'tds', isOther = () => !isLM() && !isTDS(), MATS = () => E.TABLES[table].materials;
 const K = k => (isLM() ? 'tds.lm.' : isTDS() ? 'tds.' : 'tds.t.' + table + '.') + k;
@@ -2161,6 +2163,9 @@ $('extraList').addEventListener('click', e => {
   else if (b.dataset.rot != null) { const x = st.extras[+b.dataset.rot]; x.rotate = (x.rotate + 90) % 360; }
   drawExtras(); st.keep = []; run();
 });
+// said right above Save, on the main screen and on the test cut screen
+const untested = () => (isOther() || (ALLTEST && isLM()) ? `UNTESTED: this app's ${E.TABLES[table].label} files have not cut metal yet. Run it with the cutter off first, stay at the stop button, then cut scrap.`
+  : ALLTEST ? 'This one is only for the TDS Fab table. Its touch-off is set for that table. For any other GRBL table, tap Other.' : '');
 // does this table's format have anything to switch for height control?
 const hasTHC = () => isLM() || (isOther() && (table === 'plasmac' || !!SP().thcOn));
 const sent = () => (isOther() ? PO.sends(SP()) : { feed: true, pierce: true, heights: true });      // cut settings that really go into this table's files
@@ -2255,6 +2260,7 @@ function run() {
   const w = [];
   if (st.test) w.push(['', 'This is the test cut: a 3 in square with a 1 in hole.' + (isTDS() ? '' : autoZ() && !hasTHC() ? ` If the table has height control, turn it off in ${PO.PRESETS[table].soft} for this test.` : ' Height control is left off for it.')]);
   if (st.wrongTable) w.push(['bad', st.wrongTable]);
+  if (untested()) w.push(['bad', untested()]);
   if (r.sim.issues.length) for (const i of r.sim.issues) w.push(['bad', i]);
   else w.push(['good', 'Checks passed: no torch-on rapids and no torch-off feed moves.']);
   for (const x of r.warnings) w.push([/SKIPPED|bigger|NOT READY/.test(x) ? 'bad' : '', x]);
@@ -2436,7 +2442,7 @@ const fileOut = () => {
 let dl = null;
 if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { dl = d; }).catch(() => {});
 const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
-const APP_URL = 'https://tinysandwichsr.github.io/TDS-Plasma/' + (window.TDS_BETA ? 'langmuir-test/' : '');
+const APP_URL = 'https://tinysandwichsr.github.io/TDS-Plasma/' + (ALLTEST ? 'tables-test/' : window.TDS_BETA ? 'langmuir-test/' : '');
 const say = (t, bad) => { const m = $('msg'); m.textContent = t; m.classList.toggle('err', !!bad); };
 function download(name, text) {
   const a = document.createElement('a');
@@ -2556,6 +2562,7 @@ function drawTest() {
   $('testIntro').textContent = `For the ${E.TABLES[table].label}${isLM() ? ' (FireControl)' : isTDS() ? ' (OpenBuilds)' : ' format'}. A 3 in square with a 1 in hole. Cut it, tell the app how it went, and it fixes its own settings.`;
   $('testMats').innerHTML = Object.keys(MATS()).map(k => `<button type="button" data-m="${k}" aria-pressed="${k === mat}">${esc(MATS()[k].label)}<span class="u">${sizeTxt(k)}</span></button>`).join('');
   $('testSet').textContent = `${sent().feed ? feedTxt(M.F) + ', ' : ''}${sent().pierce ? `pierce ${n1(M.pierce)} s, ` : ''}kerf ${$('kerf').value} ${inUI() ? 'in' : 'mm'}.` + (M.ok ? ' Marked good.' : '');
+  $('testWarn').textContent = untested();
   $('testSteps').innerHTML = TDSHowTo.testSteps(table, amps(mat)).map(x => `<li>${esc(x)}</li>`).join('');
   $('testPicks').innerHTML = TDSHowTo.results.map(r => `<button type="button" data-r="${r.id}" aria-pressed="${r.id === testPick}">${esc(r.t)}<small>${esc(r.s)}</small></button>`).join('');
   drawFix();

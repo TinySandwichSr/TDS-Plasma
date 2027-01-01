@@ -20,6 +20,9 @@ Rebuild: `python3 tools/build.py src/ui.html src/engine.js src/importers.js src/
 Tables: the TDS table and the Langmuir have their own writers in `src/engine.js`. Every other format (GRBL, Mach3, UCCNC, LinuxCNC
 QtPlasmaC, MASSO, ArcDroid, Avid, Tormach 1300PL, Torchmate, ShopSabre) is a preset plus settings in `src/posts.js`. None of those has been run on a real table yet.
 
+Public test page for every table: `tables-test/` on `main`, built with `python3 tools/build_pwa.py /tmp/app.html tables-test tables`
+(copy `howto/` into it first). It keeps its own saved settings and offline cache.
+
 Test cut and How to: words and rules are in `src/howto.js`; the clips are `howto/*.mp4`, made by `tools/clips/make.js`
 (Chrome + ffmpeg). `sw.js` keeps them for offline use.
 
