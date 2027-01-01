@@ -2,7 +2,7 @@
 // Checks every format in src/posts.js. node tools/tests/check_posts.js
 const fs=require('fs'),path=require('path'),R=path.resolve(__dirname,'../..')+'/',D=R+'tools/tests/';
 const E=require(R+'src/engine.js'),P=require(R+'src/posts.js'),G=require(R+'src/gcode.js');
-let n=0,bad=0;const fail=(...a)=>{bad++;if(bad<25)console.log('FAIL',...a)};
+let n=0,bad=0,picks=0;const fail=(...a)=>{bad++;if(bad<25)console.log('FAIL',...a)};
 // Only codes each maker's documents or real files use.
 const OK={grbl:/^(G90 G94 G17|G2[01]|G54|G10 L20 P0 Z\S+|G38\.2 Z-\S+ F\S+|G53 G0 Z\S+|M3 S1000|M5|M30|M2)$/,
  mach3:/^(G2[01]|G90 G94 G17 G40 G49 G80|G92 Z\S+|G31 Z-\S+ F\S+|G28\.1 Z0|G53 G0 Z\S+|M3|M5|M30|M2)$/,
@@ -34,12 +34,12 @@ for(const k of Object.keys(P.PRESETS))for(const [sn,setup] of Object.entries(set
   if(auto&&k!=='masso'&&/Z/.test(l))fail(id,'Z on a self-height table',l)}
  if(on)fail(id,'torch left on');
  if(S.comments&&P.madeFor(r.gcode)!==k)fail(id,'format mark');
- // open the saved file again, keep only the second part, turn it
+ // open the saved file again and keep one part: each part in turn for one cut setting, else the second part, turned
  const B=G.blocks(r.gcode.split('\n')),pid=[...new Set(B.map(b=>b.pid))];
- if(pid.length>1&&z&&!auto&&S.comments){const e=G.transform(r.gcode,{keep:[pid[1]],rotate:90,margin:6});let kz=S.touch==='hand';
-  for(const l of e.gcode.split('\n')){if(/^(G38|G31|G28)/.test(l))kz=true;if(/^G0.* Z|^G0 Z/.test(l)&&!kz)fail(id,'edited file: Z move before touch-off',l)}}
+ if(pid.length>1)for(const q of z&&thc?pid:[pid[1]]){const e=G.transform(r.gcode,{keep:[q],rotate:90,margin:6});let kz=S.touch==='hand';picks++;
+  for(const l of e.gcode.split('\n')){if(/^(G38|G31|G28|G200)/.test(l))kz=true;if(/^G[01]\b.*Z/.test(l)&&!kz)fail(id,'edited file: Z move before touch-off, part '+q,l);if(/^M3\b/.test(l)&&z&&!auto&&!kz)fail(id,'edited file: fired before touch-off, part '+q)}}
 }
-console.log('format checks',n,'failed',bad);
+console.log('format checks',n,'picked-part files',picks,'failed',bad);
 // GRBL set up with the TDS table's own numbers must make the same cut, line for line, from touch-off to torch off
 let g=0,gb=0;for(const f of files)for(const m of Object.keys(E.MATERIALS)){const px=E.parseDXF(fs.readFileSync(D+f,'utf8')),M=E.MATERIALS[m],o={material:m,closeGaps:.2,kerf:1.1,margin:1};
  const a=E.convert(px,o).gcode,b=E.convert(px,{...o,table:'grbl',setup:{offset:5,probeMax:15},feed:M.F,pierce:M.pierce,ph:M.ph,ch:M.ch,thc:false}).gcode;

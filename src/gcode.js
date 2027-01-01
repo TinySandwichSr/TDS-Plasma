@@ -117,7 +117,18 @@
   const isFireControl = text => /^\s*\(v\d+(\.\d+)?-\w+\)/i.test(text);
 
   // Formats where Z zero isn't known until the first touch-off: FireControl, and the other tables' files from posts.js
-  const zUnknown = text => isFireControl(text) || /^\s*[(;]\s*FORMAT \w+ - for /m.test(text.slice(0, 1500));
+  const zUnknown = text => isFireControl(text) || /^\s*[(;]\s*FORMAT \w+ - for /m.test(text.slice(0, 1500)) || zeroThenProbe(text);
+  // The same files saved with comments off: Z is zeroed where the torch is, then probed, with no Z move before that
+  const zeroThenProbe = text => {
+    let zeroed = false;
+    for (const l of text.split(/\r\n|\r|\n/)) {
+      const c = l.replace(/\([^)]*\)|;.*/g, '').trim().toUpperCase();
+      if (/^(G10 L20 P0|G92) Z0$/.test(c)) zeroed = true;
+      else if (/^(G38\.\d|G31|G28\.1)\b/.test(c)) return zeroed;
+      else if (/Z/.test(c) && !/^G53\b/.test(c) || /^M0?3\b/.test(c)) return false;
+    }
+    return false;
+  };
   const note = (text, s) => (/^\s*;/.test(text) ? '; ' + s : '(' + s + ')');     // a file that starts with ; comments gets ; comments
 
   function keepParts(text, keep) {
