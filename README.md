@@ -15,7 +15,10 @@ Tables: a picker switches between the TDS table and a Langmuir CrossFire running
 match the line patterns of Langmuir's own Fusion post (`tools/tests/check_langmuir.js` compares against real files), and save as `<name>_langmuir.nc`. Its cut settings start from the
 PrimeWeld CUT60 chart and are not confirmed on a table yet. TDS table output is not affected by the Langmuir code.
 
-Rebuild: `python3 tools/build.py src/ui.html src/engine.js src/importers.js src/gcode.js src/shapes.js src/howto.js /tmp/app.html && python3 tools/build_pwa.py /tmp/app.html .`
+Rebuild: `python3 tools/build.py src/ui.html src/engine.js src/importers.js src/gcode.js src/shapes.js src/howto.js src/posts.js /tmp/app.html && python3 tools/build_pwa.py /tmp/app.html .`
+
+Tables: the TDS table and the Langmuir have their own writers in `src/engine.js`. Every other format (GRBL, Mach3, UCCNC, LinuxCNC
+QtPlasmaC, MASSO, ArcDroid) is a preset plus settings in `src/posts.js`. None of those has been run on a real table yet.
 
 Test cut and How to: words and rules are in `src/howto.js`; the clips are `howto/*.mp4`, made by `tools/clips/make.js`
 (Chrome + ffmpeg). `sw.js` keeps them for offline use.

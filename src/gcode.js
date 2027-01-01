@@ -116,21 +116,27 @@
   // Langmuir FireControl programs start with a version code, e.g. (v1.6-af)
   const isFireControl = text => /^\s*\(v\d+(\.\d+)?-\w+\)/i.test(text);
 
+  // Formats where Z zero isn't known until the first touch-off: FireControl, and the other tables' files from posts.js
+  const zUnknown = text => isFireControl(text) || /^\s*[(;]\s*FORMAT \w+ - for /m.test(text.slice(0, 1500));
+  const note = (text, s) => (/^\s*;/.test(text) ? '; ' + s : '(' + s + ')');     // a file that starts with ; comments gets ; comments
+
   function keepParts(text, keep) {
     const lines = text.split(/\r\n|\r|\n/), B = blocks(lines), K = new Set(keep);
     const kept = B.filter(b => K.has(b.pid));
     if (!kept.length) throw new Error('The picked part is no longer there. Tap Show all.');
     let safeZ = null;
     walk(lines, { line: (i, L) => { if (L && L.g.includes(0) && !L.special && L.W.Z !== undefined && (safeZ === null || L.W.Z > safeZ)) safeZ = L.W.Z; } });
-    if (isFireControl(text)) safeZ = null;      // its Z zero isn't known until the first touch-off, so no Z move before that
+    const noZ = zUnknown(text); if (noZ) safeZ = null;      // Z zero isn't known until the first touch-off, so no Z move before that
     const out = lines.slice(0, B[0].start);
     if (kept[0] !== B[0] && safeZ !== null) out.push('G0 Z' + safeZ + ' (safe height - parts left out)');
     // the first M3 often carries the S word (M3 S1000) and later ones don't: carry it over if that block was dropped
     const s0 = (splitLine(lines[B[0].m3]).words.find(w => w.L === 'S') || {}).v;
     for (const b of kept) {
       const seg = lines.slice(b.start, b.end + 1);
+      if (noZ && b === kept[0] && kept[0] !== B[0])      // drop the lift left over from the cut before it
+        while (seg.length && !/[XY]/i.test(splitLine(seg[0]).code) && !splitLine(seg[0]).words.some(w => w.L === 'M')) seg.shift();
       if (b === kept[0] && kept[0] !== B[0] && s0 !== undefined) {
-        const k = b.m3 - b.start, w = splitLine(seg[k]).words;
+        const k = b.m3 - b.start - (b.end + 1 - b.start - seg.length), w = splitLine(seg[k]).words;
         if (!w.some(x => x.L === 'S')) seg[k] = seg[k].replace(/M0*[34](?![\d.])/i, m => m + ' S' + s0);
       }
       out.push(...seg);
@@ -148,7 +154,7 @@
       if (!sp.words.length) { out.push(raw); continue; }
       const g = sp.words.filter(w => w.L === 'G').map(w => w.v);
       const hasZ = sp.words.some(w => w.L === 'Z');
-      if (g.some(v => v >= 38 && v < 39) || (hasZ && g.some(v => v === 53 || v === 10 || v === 92 || v === 28 || v === 30))) { removed++; continue; }
+      if (g.some(v => v >= 38 && v < 39) || (hasZ && g.some(v => v === 53 || v === 10 || v === 92 || v === 28 || v === 30 || v === 31 || v === 28.1))) { removed++; continue; }
       if (sp.words.some(w => w.L === 'H' && w.v === 1)) { removed++; continue; }   // FireControl: height control on = Z motion
       if (!hasZ) { out.push(raw); continue; }
       const words = sp.words.filter(w => w.L !== 'Z');
@@ -157,7 +163,7 @@
       out.push(words.map(w => w.raw.replace(/\s+/g, '')).join(' ') + (sp.cmt ? '  ' + sp.cmt.replace(/^;?\s*force position after probe and move to pierceheight/, '').trim() : '').replace(/\s+$/, ''));
     }
     const i = out.findIndex(l => l.trim());
-    out.splice(i + 1, 0, '(Z moves removed by TDS Plasma app: no probing, no height moves - torch on/off only)');
+    out.splice(i + 1, 0, note(text, 'Z moves removed by TDS Plasma app: no probing, no height moves - torch on/off only'));
     return { text: out.join('\n'), removed };
   }
 
@@ -223,7 +229,7 @@
             } else if ('R' in L.W) setW('R', L.W.R * o.scale, 'Y');
           }
         }
-        if (feedOut && L.torchBefore && L.W.F !== undefined && L.g.every(v => v !== 0)) {
+        if (feedOut && L.torchBefore && L.W.F !== undefined && L.g.every(v => v !== 0) && !L.M.includes(667)) {
           const w = words.find(q => q.L === 'F'); w.v = feedOut; feedChanged++;
         }
         if (o.pierce && L.g.includes(4)) { const w = words.find(q => q.L === 'P'); if (w) { w.v = o.pierce; pierceChanged++; } }
@@ -240,7 +246,7 @@
     if (o.pierce && !pierceChanged) warn.push('No pierce delay (G4 P..) was found to replace.');
     if (o.scale !== 1) warn.push(`Scaled ${+(o.scale * 100).toFixed(2)}%: the kerf allowance already in this file was scaled too, so parts come out about ${Math.abs((o.scale - 1) * 0.55).toFixed(2)} mm per side ${o.scale > 1 ? 'big' : 'small'} (with a 1.1 mm kerf). Re-make it from the drawing if that matters.`);
     if (o.scale !== 1 || o.rotate) out.splice(out.findIndex(l => l.trim()) + 1, 0, isFireControl(text)
-      ? `(Edited, scaled ${+(o.scale * 100).toFixed(2)} percent, rotated ${+o.rotate.toFixed(2)} deg)`
+      || zUnknown(text) ? note(text, `Edited, scaled ${+(o.scale * 100).toFixed(2)} percent, rotated ${+o.rotate.toFixed(2)} deg`)
       : `(Edited by TDS Plasma app: scaled ${+(o.scale * 100).toFixed(2)}%, rotated ${+o.rotate.toFixed(2)} deg, re-zeroed)`);
     if (feedChanged && isFireControl(text)) {     // FireControl reads the top cut speed from the last line
       const k = out.findIndex(l => /^\s*\(PS[\d.]+\)\s*$/i.test(l));

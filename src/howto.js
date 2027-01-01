@@ -2,7 +2,8 @@
 /* Words and rules for the Test cut screen and the How to page. Short and plain on purpose. */
 (function (root) {
   'use strict';
-  const ctl = t => (t === 'langmuir' ? 'FireControl' : 'OpenBuilds CONTROL');
+  const posts = () => (root.TDSPosts || {}).PRESETS || {};
+  const ctl = t => (t === 'langmuir' ? 'FireControl' : posts()[t] ? posts()[t].soft : 'OpenBuilds CONTROL');
 
   function testSteps(table, amps) {
     const lm = table === 'langmuir';
@@ -45,7 +46,7 @@
     return [
       { h: 'Make a cut file', clips: [
         { c: 'make', t: 'Turn a drawing into a cut file', steps: ['Pick your table.', 'Tap Open file and choose a DXF, SVG or STL. Or tap Shapes.', 'Pick the metal.', 'Check the size and the preview. Red is the cut.'] },
-        { c: 'save', t: 'Save it or send it', steps: ['Tap Save to put the file on this phone or computer.', 'Or tap Email to send it to the shop computer.', lm ? 'Langmuir files end in _langmuir.nc.' : 'TDS table files end in .gcode.'] },
+        { c: 'save', t: 'Save it or send it', steps: ['Tap Save to put the file on this phone or computer.', 'Or tap Email to send it to the shop computer.', lm ? 'Langmuir files end in _langmuir.nc.' : posts()[table] ? `${posts()[table].label} files have _${table} in the name.` : 'TDS table files end in .gcode.'] },
       ] },
       { h: 'Run a test cut first', clips: [
         { c: 'test', t: 'Let the app make the test', steps: ['Tap Test cut.', 'Pick the metal on the table.', 'Tap Save test file.'] },

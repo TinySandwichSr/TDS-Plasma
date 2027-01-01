@@ -306,7 +306,9 @@
   function convert(parsed, opts) {
     const o = Object.assign({ material: '16ga', units: 'auto', kerf: 1.1, margin: 1.0, lead: 4.0,
       closeGaps: 0, tol: 0.02, scale: 1, rotate: 0, name: 'part', drawing: 'part.dxf' }, opts || {});
-    const lm = o.table === 'langmuir', TB = TABLES[lm ? 'langmuir' : 'tds'];
+    const TB = TABLES[o.table || 'tds'];
+    if (!TB) throw new Error('Unknown table ' + o.table);
+    const lm = TB !== TABLES.tds;         // any table but the TDS one: the Langmuir, or a format from posts.js (TB.write)
     if (lm && !(opts && opts.kerf)) o.kerf = TB.kerf;
     if (lm && !(opts && opts.margin != null)) o.margin = TB.margin;   // keeps every touch-off on the metal when zero is at the sheet corner
     if (!TB.materials[o.material]) throw new Error('Unknown material ' + o.material);
@@ -455,7 +457,7 @@
       } else pierce = [m[0] + nrm[0] * L, m[1] + nrm[1] * L];
       c.start = m; c.pierce = pierce;
       c.seq = p.slice(kk + 1, -1).concat(p.slice(0, kk + 1), [m]);
-      c.over = [m[0] + t[0] * 1.0, m[1] + t[1] * 1.0];
+      const ov = o.over == null ? 1.0 : o.over; c.over = [m[0] + t[0] * ov, m[1] + t[1] * ov];
     }
     if (small.length) warn.push(`${small.length} hole(s) about 1/4 in or smaller (smallest ~${fx(Math.min(...small), 3)} in) - plasma may not cut these clean; consider drilling.`);
     const argmin = (arr, f) => arr.reduce((b, x) => (f(x) < f(b) ? x : b));
@@ -486,7 +488,11 @@
     const F = Math.trunc(M.F);
     const nParts = order.filter(c => !c.hole).length, nHoles = order.length - nParts;
     let gcode, sim;
-    if (lm) {
+    if (TB.write) {
+      const w = TB.write({ o, M, W, H, order, sh, nest, nParts, nHoles });
+      gcode = w.gcode; warn.unshift(...w.warn);
+      sim = simulate(w.simText, w.U);
+    } else if (lm) {
       gcode = fireControl({ o, M, W, H, order, sh, nest, nParts, nHoles });
       sim = simulate(gcode, 25.4);
     } else {
@@ -524,7 +530,7 @@
     sim = simulate(gcode);
     }
     return {
-      table: lm ? 'langmuir' : 'tds', gcode, sim, warnings: warn, unit, ins, W, H, F, partW: nest ? nest.w : partW, partH: nest ? nest.h : partH, nest, scale: o.scale, rotate: o.rotate, material: M, nParts, nHoles,
+      table: o.table || 'tds', gcode, sim, warnings: warn, unit, ins, W, H, F, partW: nest ? nest.w : partW, partH: nest ? nest.h : partH, nest, scale: o.scale, rotate: o.rotate, material: M, nParts, nHoles,
       skipped: opens.map(p => p.map(sh)),
       contours: order.map(c => ({ hole: c.hole, pid: c.hole ? (c.own ? c.own.pid : null) : c.pid, p: c.p.map(sh), pierce: sh(c.pierce) })),
       allParts,
