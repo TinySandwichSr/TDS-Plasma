@@ -70,6 +70,7 @@ input[type=file]{display:none}
 .sheet{position:fixed;inset:0;background:#0009;display:none;align-items:flex-end;justify-content:center;z-index:10}
 .sheet.on{display:flex}
 .sheet .box{background:var(--panel);color:var(--ink);width:min(520px,100%);border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contain}
+.sheet .box>*{flex-shrink:0}
 .sheet h2{margin:0;font-size:26px}
 .who{display:flex;flex-wrap:wrap;gap:8px}
 .who label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:var(--bg);font-weight:600;cursor:pointer}
@@ -810,7 +811,7 @@ async function saveFile() {
     if (dl) { await dl.save({ filename: name, data: outText() }); say(`Saved ${name}.`); return; }
     if (inFrame) throw new Error('blocked');
     download(name, outText());
-    say(`Saved ${name} to your Downloads (on iPhone: the Files app, Downloads). Attach it to an email from there, or use Email / share.`);
+    say(`Saved ${name} to your Downloads (on iPhone: the Files app, Downloads). Attach it to an email from there${$('shareBtn').hidden ? '' : ', or use Email / share'}.`);
   } catch (err) {
     if (err && err.name === 'AbortError') return;
     say(inFrame ? `Saving isn't allowed in this view. Open the app at ${APP_URL} and save from there, or use Copy.` : 'Save did not work on this phone. Use Email / share instead.', true);
@@ -831,7 +832,7 @@ function sheetView() {
   $('mOther').value = mail.other || '';
   $('mFile').textContent = st.res ? `${fileOut()} · ${n1(st.res.partW / 25.4)} × ${n1(st.res.partH / 25.4)} in · ${st.res.material.label}` : '';
 }
-const mailBtns = () => { const off = ALLTEST && !(mail.url && mail.pin); $('shareBtn').hidden = $('testMail').hidden = off; $('saveBtn').classList.toggle('pri', off); $('saveBtn').style.flex = off ? '1' : ''; };
+const mailBtns = () => { const off = window.TDS_BETA && !(mail.url && mail.pin); $('shareBtn').hidden = $('testMail').hidden = off; $('saveBtn').classList.toggle('pri', off); $('saveBtn').style.flex = off ? '1' : ''; };
 mailBtns();
 function openSheet() { mMsg(''); sheetView(); $('sheet').classList.add('on'); }
 function closeSheet() { $('sheet').classList.remove('on'); }
@@ -985,7 +986,7 @@ const clipIO = new IntersectionObserver(es => es.forEach(async x => {
 }), { threshold: 0.5 });
 function openHow(id) {
   $('howBody').innerHTML = TDSHowTo.page(table).map(g => `<h3>${esc(g.h)}</h3><div class="clips">` + g.clips.map(c =>
-    `<div class="clip" id="clip-${c.c}"><video data-c="${c.c}" muted loop playsinline preload="none" aria-label="${esc(c.t)}"${calm ? ' controls' : ''}></video><h4>${esc(c.t)}</h4><ol>${c.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`).join('') + '</div>').join('');
+    `<div class="clip" id="clip-${c.c}"><video data-c="${c.c}" muted loop playsinline preload="none" aria-label="${esc(c.t)}"${calm ? ' controls' : ''}></video><h4>${esc(c.t)}</h4><ol>${c.steps.filter(x => !($('shareBtn').hidden && /tap Email/.test(x))).map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`).join('') + '</div>').join('');
   clipIO.disconnect(); $('how').classList.add('on'); $('how').scrollTop = 0;
   for (const v of $('howBody').querySelectorAll('video')) { v.muted = true; v.onclick = () => (v.paused ? v.play().catch(() => {}) : v.pause()); clipIO.observe(v); }
   if (id) { const el = $('clip-' + id); if (el) el.scrollIntoView(); }
