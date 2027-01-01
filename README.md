@@ -15,7 +15,10 @@ Tables: a picker switches between the TDS table and a Langmuir CrossFire running
 match the line patterns of Langmuir's own Fusion post (`tools/tests/check_langmuir.js` compares against real files), and save as `<name>_langmuir.nc`. Its cut settings start from the
 PrimeWeld CUT60 chart and are not confirmed on a table yet. TDS table output is not affected by the Langmuir code.
 
-Rebuild: `python3 tools/build.py src/ui.html src/engine.js src/importers.js src/gcode.js src/shapes.js /tmp/app.html && python3 tools/build_pwa.py /tmp/app.html .`
+Rebuild: `python3 tools/build.py src/ui.html src/engine.js src/importers.js src/gcode.js src/shapes.js src/howto.js /tmp/app.html && python3 tools/build_pwa.py /tmp/app.html .`
+
+Test cut and How to: words and rules are in `src/howto.js`; the clips are `howto/*.mp4`, made by `tools/clips/make.js`
+(Chrome + ffmpeg). `sw.js` keeps them for offline use.
 
 Feeds for 16 ga and 1/8 aluminum are confirmed. The others are starting points, and the G-code header says so.
 

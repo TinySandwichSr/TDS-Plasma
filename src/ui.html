@@ -73,6 +73,23 @@ input[type=file]{display:none}
 .who label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:var(--bg);font-weight:600;cursor:pointer}
 .who input{width:20px;height:20px;accent-color:var(--acc)}
 .linkish{background:none;border:0;color:var(--acc);padding:0;min-height:44px;font-weight:600;align-self:flex-start}
+ol.steps{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px}
+ol.steps li::marker{font-weight:700;color:var(--acc)}
+.sheet h3{margin:6px 0 0;font:700 20px/1.1 'Barlow Condensed',Barlow,sans-serif}
+.picks{display:grid;gap:8px}.picks button{text-align:left;padding:10px 14px;line-height:1.25}
+.picks button small{display:block;font-weight:500;color:var(--mute)}
+.picks button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.fix{border-left:4px solid var(--acc);background:var(--bg);border-radius:0 10px 10px 0;padding:10px 12px;display:flex;flex-direction:column;gap:10px}.fix:empty{display:none}
+.fix p,.fix ul{margin:0}.fix ul{padding-left:20px}
+#how{position:fixed;inset:0;z-index:11;background:var(--panel);overflow:auto;display:none}#how.on{display:block}
+#how .top{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:12px;padding:10px max(3vw,14px);background:var(--bed);color:#e6ebe9}
+#how .top h2{margin:0;flex:1;font-size:26px}
+#howBody{max-width:1040px;margin:0 auto;padding:16px max(3vw,14px) 48px}
+#howBody h3{font:700 28px/1.1 'Barlow Condensed',Barlow,sans-serif;margin:28px 0 12px}#howBody h3:first-child{margin-top:4px}
+.clips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:22px 20px}
+.clip h4{margin:10px 0 6px;font-size:18px;line-height:1.25}
+.clip video{display:block;width:100%;aspect-ratio:4/3;border-radius:10px;background:var(--bed);cursor:pointer}
+.clip ol{margin:0;padding-left:22px}.clip li{margin:3px 0}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}.side{border-left:0}.view{min-height:56vh}}
 </style>
 </head>
@@ -92,6 +109,10 @@ input[type=file]{display:none}
         <button type="button" data-t="tds">TDS table<span class="u">OpenBuilds</span></button>
         <button type="button" data-t="langmuir">Langmuir<span class="u">FireControl</span></button>
       </div>
+    </div>
+    <div class="row">
+      <button type="button" id="testBtn" style="flex:1">Test cut</button>
+      <button type="button" id="howBtn" style="flex:1">How to</button>
     </div>
     <div class="read" id="read"></div>
     <div>
@@ -124,7 +145,7 @@ input[type=file]{display:none}
         <button type="button" data-h="on">THC on<span class="u">follows the sheet</span></button>
         <button type="button" data-h="off">THC off<span class="u">fixed cut height</span></button>
       </div>
-      <p class="note">Pick THC off if the table only has the touch-off probe.</p>
+      <p class="note">Leave it off unless the table has THC and it is set up in FireControl. The touch-off probe works either way.</p>
     </div>
     <div>
       <label class="t" for="scalePct">Scale</label>
@@ -206,6 +227,29 @@ input[type=file]{display:none}
     <div class="msg" id="shapeMsg" role="status"></div>
   </div>
 </div>
+<div class="sheet" id="testSheet" role="dialog" aria-modal="true" aria-labelledby="testT">
+  <div class="box">
+    <h2 id="testT">Test cut</h2>
+    <p class="note" id="testIntro"></p>
+    <h3>1. Pick the metal</h3>
+    <div class="seg" id="testMats" role="group" aria-label="Metal for the test cut"></div>
+    <p class="note" id="testSet"></p>
+    <h3>2. Get the file</h3>
+    <div class="row"><button class="pri" type="button" id="testSave" style="flex:1">Save test file</button><button type="button" id="testMail">Email it</button></div>
+    <div class="msg" id="testMsg" role="status"></div>
+    <h3>3. Run it</h3>
+    <ol class="steps" id="testSteps"></ol>
+    <button type="button" class="linkish" id="testHow">Show me with clips</button>
+    <h3>4. How did it cut?</h3>
+    <div class="picks" id="testPicks"></div>
+    <div class="fix" id="testFix" role="status"></div>
+    <div class="row"><button type="button" id="testClose" style="flex:1">Close</button><button type="button" id="testReset">Back to starting settings</button></div>
+  </div>
+</div>
+<div id="how" role="dialog" aria-modal="true" aria-labelledby="howT">
+  <div class="top"><h2 id="howT">How to</h2><button type="button" class="hdr" id="howClose">Close</button></div>
+  <div id="howBody"></div>
+</div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetT">
   <div class="box">
     <h2 id="sheetT">Email the G-code</h2>
@@ -229,6 +273,7 @@ input[type=file]{display:none}
 <script>/*IMPORTERS*/</script>
 <script>/*GCODE*/</script>
 <script>/*SHAPES*/</script>
+<script>/*HOWTO*/</script>
 <script>
 {
 const E = window.TDSPlasma, T = window.TDSImport, G = window.TDSGcode, $ = id => document.getElementById(id);
@@ -245,11 +290,14 @@ const recallObj = k => { try { return JSON.parse(recall(k) || '{}') || {}; } cat
 const LU = () => (isLM() ? 25.4 : 1);    // kerf and lead-in boxes: inches on the Langmuir, mm on the TDS table
 const feedTxt = mm => (isLM() ? n1(mm / 25.4, 1) + ' in/min' : 'F' + mm);
 let mat = '16ga';
+// Settings tuned from test cuts, per table and metal: { '16ga': { feed (mm/min), pierce (s), ok } , kerf (mm) }
+let tune = {};
+const mset = k => { const b = MATS()[k], t = tune[k]; return b && t ? Object.assign({}, b, { F: t.feed || b.F, ipm: (t.feed || b.F) / 25.4, pierce: t.pierce || b.pierce, ok: !!t.ok, tuned: true }) : b; };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const n1 = (v, d = 2) => (Math.round(v * 10 ** d) / 10 ** d).toString();
 const baseName = f => f.replace(/\.[^.]+$/, '');
 
-let gmat = 'keep', zOff = false, thc = true;
+let gmat = 'keep', zOff = false, thc = false;
 // custom feed rate: remembered on this phone; the box holds mm/min or in/min
 let feedCustom = false;
 function saveFeed() { store('feed', JSON.stringify({ on: feedCustom, v: $('feed').value, u: $('feedUnit').value })); }
@@ -265,8 +313,8 @@ $('feed').addEventListener('input', () => { saveFeed(); clearTimeout(feedT); fee
 let feedT;
 $('zSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; zOff = b.dataset.z === 'off'; store('zoff', zOff ? '1' : '0'); run(); });
 $('thcSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; thc = b.dataset.h === 'on'; store('thc', thc ? '1' : '0'); run(); });   // material choice when editing a G-code file: keep the file's feeds by default
-const drawMats = () => { $('mats').innerHTML = `<button type="button" data-m="keep" id="keepBtn" hidden>As in file<span class="u">keep feeds</span></button>` + Object.entries(MATS()).map(([k, m]) =>
-  `<button type="button" data-m="${k}" aria-pressed="${k === mat}">${esc(m.label)}<span class="u">${isLM() ? n1(m.ipm, 1) + ' in/min · test' : m.ok ? 'F' + m.F + ' confirmed' : 'F' + m.F + ' guess'}</span></button>`).join(''); };
+const drawMats = () => { $('mats').innerHTML = `<button type="button" data-m="keep" id="keepBtn" hidden>As in file<span class="u">keep feeds</span></button>` + Object.keys(MATS()).map(k => [k, mset(k)]).map(([k, m]) =>
+  `<button type="button" data-m="${k}" aria-pressed="${k === mat}">${esc(m.label)}<span class="u">${m.tuned ? feedTxt(m.F) + (m.ok ? ' · good' : ' · tuned') : isLM() ? n1(m.ipm, 1) + ' in/min' : m.ok ? 'F' + m.F + ' confirmed' : 'F' + m.F + ' guess'}</span></button>`).join(''); };
 $('mats').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (st.kind === 'gcode') gmat = b.dataset.m;
@@ -279,10 +327,10 @@ function nestNum(id, d, zeroOk) { const v = parseFloat($(id).value); return isFi
 // load the chosen table's saved settings into the page
 function loadTable() {
   const T0 = E.TABLES[table], n = recallObj('nest'), f = recallObj('feed'), a = isLM() ? recallObj('adv') : {}, m = recall('mat');
-  mat = m && MATS()[m] ? m : '16ga'; zOff = recall('zoff') === '1'; thc = recall('thc') !== '0';
+  mat = m && MATS()[m] ? m : '16ga'; tune = recallObj('tune'); zOff = recall('zoff') === '1'; thc = recall('thc') === '1';
   feedCustom = !!f.on; $('feed').value = f.v || ''; $('feedUnit').value = f.u || (isLM() ? 'in' : 'mm');
   $('nestGap').value = n.nestGap || 0.25; $('sheetW').value = n.sheetW || n1(T0.w / 25.4); $('sheetH').value = n.sheetH || n1(T0.h / 25.4);
-  $('kerf').value = a.kerf || n1(T0.kerf / LU(), 3); $('lead').value = a.lead || (isLM() ? 0.16 : 4);
+  $('kerf').value = a.kerf || n1((tune.kerf || T0.kerf) / LU(), isLM() ? 4 : 3); $('lead').value = a.lead || (isLM() ? 0.16 : 4);
   for (const k of ['pierce', 'ph', 'ch', 'sb']) $(k).value = a[k] || '';
   for (const x of document.querySelectorAll('.lu')) x.textContent = isLM() ? 'in' : 'mm';
   $('lmHeights').hidden = !isLM();
@@ -352,8 +400,10 @@ function opts(extra) {
   const num = id => { const v = parseFloat($(id).value); return isFinite(v) && v > 0 ? v : undefined; };
   const forLM = isLM() ? { table, sheetH: nestNum('sheetH', 24) * 25.4, z: !zOff, thc, ph: num('ph') && num('ph') * 25.4, ch: num('ch') && num('ch') * 25.4,
     springback: isFinite(parseFloat($('sb').value)) ? parseFloat($('sb').value) * 25.4 : undefined } : {};
-  return Object.assign(forLM, { material: mat, units: st.units, scale: st.scale, rotate: st.rotate, closeGaps: st.closeGaps,
-    copies: nestNum('copies', 1), gap: nestNum('nestGap', 0.25, true) * 25.4, sheetW: nestNum('sheetW', E.TABLES[table].w / 25.4) * 25.4, extras: st.extras || [], feed: feedMM(), pierce: num('pierce'), kerf: num('kerf') ? num('kerf') * LU() : E.TABLES[table].kerf, lead: num('lead') ? num('lead') * LU() : 4,
+  const t = tune[mat] || {};
+  if (st.test && isLM()) forLM.thc = false;      // test cuts run at a fixed height
+  return Object.assign(forLM, { unconfirmed: !feedMM() && !!t.feed && !t.ok, material: mat, units: st.units, scale: st.scale, rotate: st.rotate, closeGaps: st.closeGaps,
+    copies: nestNum('copies', 1), gap: nestNum('nestGap', 0.25, true) * 25.4, sheetW: nestNum('sheetW', E.TABLES[table].w / 25.4) * 25.4, extras: st.extras || [], feed: feedMM() || t.feed, pierce: num('pierce') || t.pierce, kerf: num('kerf') ? num('kerf') * LU() : E.TABLES[table].kerf, lead: num('lead') ? num('lead') * LU() : 4,
     name: $('pname').value.trim() || baseName(st.file), drawing: st.file }, extra || {});
 }
 function run() {
@@ -361,7 +411,7 @@ function run() {
   const gm = st.kind === 'gcode', cur = gm ? gmat : mat;
   $('keepBtn').hidden = !gm;
   for (const b of $('mats').children) b.setAttribute('aria-pressed', b.dataset.m === cur);
-  const M = MATS()[cur];
+  const M = mset(cur);
   $('thcBox').hidden = !isLM() || zOff || gm;
   for (const b of $('thcSeg').children) b.setAttribute('aria-pressed', (b.dataset.h === 'on') === thc);
   $('nestBox').hidden = gm;
@@ -373,7 +423,7 @@ function run() {
     fn.textContent = !feedCustom ? '' : f ? (isLM() ? `Cutting at ${feedTxt(f)}` : `Cutting at F${f} mm/min (${(f / 25.4).toFixed(1)} in/min)`) + (M ? `, material default is ${feedTxt(M.F)}.` : '.') + (f > 6000 ? ' That is very fast for plasma; check the number.' : f < 200 ? ' That is very slow; check the number.' : '')
       : 'Type a feed rate. Until then the material feed is used.'; }
   if (gm && !M) $('matNote').textContent = "Editing a G-code file: its feeds, pierce delay and heights are kept. Pick a material to swap in that material's feed and pierce delay (heights stay as in the file).";
-  else if (isLM()) $('matNote').textContent = `${M.note}: PrimeWeld CUT60 at about ${M.amps} A. Pierce ${M.pierce} s, pierce height ${n1(M.ph / 25.4, 3)} in, cut height ${n1(M.ch / 25.4, 3)} in. Starting points only, not tested on this table.` + (gm ? ' Only feed and pierce delay are swapped into this G-code; heights stay as in the file.' : '');
+  else if (isLM()) $('matNote').textContent = `${M.note}: PrimeWeld CUT60 at about ${M.amps} A. Pierce ${M.pierce} s, pierce height ${n1(M.ph / 25.4, 3)} in, cut height ${n1(M.ch / 25.4, 3)} in. ${M.ok ? 'This cut good in a test cut.' : M.tuned ? 'Adjusted from a test cut, not marked good yet.' : 'Starting points only. Run a test cut first.'}` + (gm ? ' Only feed and pierce delay are swapped into this G-code; heights stay as in the file.' : '');
   else $('matNote').textContent = `${M.note}. Pierce ${M.pierce} s, pierce height ${M.ph} mm, cut height ${M.ch} mm.` + (M.ok ? '' : ' Feed is a starting point, not confirmed on the table.') + (gm ? ' Only feed and pierce delay are swapped into this G-code; heights stay as in the file.' : '');
   try {
     if (gm) {
@@ -428,6 +478,7 @@ function run() {
     <div><span class="big">${r.nParts} / ${r.nHoles}</span><small>Parts / holes · ${r.sim.pierces.length} pierces</small></div>
     <div><span class="big">${n1(r.sim.min, 1)} min</span><small>${n1(r.sim.cutIn, 0)} in of cut at ${typeof r.F === 'number' ? feedTxt(r.F) : 'F' + r.F}${r.material.ok ? '' : ' (guess)'}</small></div>`;
   const w = [];
+  if (st.test) w.push(['', 'This is the test cut: a 3 in square with a 1 in hole.' + (isLM() ? ' Height control is left off for it.' : '')]);
   if (st.wrongTable) w.push(['bad', st.wrongTable]);
   if (r.sim.issues.length) for (const i of r.sim.issues) w.push(['bad', i]);
   else w.push(['good', 'Checks passed: no torch-on rapids and no torch-off feed moves.']);
@@ -535,7 +586,7 @@ $('shapeUse').addEventListener('click', () => {
     shapeVals[shapeKind] = v; try { localStorage.setItem('tds.shapes', JSON.stringify(shapeVals)); } catch (e) {}
     const d = SH.SHAPES[shapeKind], pv = parsed.values;
     const label = shapeKind === 'gear' ? `Gear ${pv.od} in ${pv.teeth}T` : shapeKind === 'rectangle' ? `Rectangle ${pv.w} x ${pv.h} in` : shapeKind === 'square' ? `Square ${pv.size} in` : shapeKind === 'circle' ? `Circle ${pv.d} in` : `Star ${pv.points}pt ${pv.d} in`;
-    $('copies').value = 1; Object.assign(st, { keep: [], full: null, parsed, gtext: null, kind: 'shape', file: label + '.dxf', sample: false, scale: 1, rotate: 0, closeGaps: 0, units: 'auto' });
+    $('copies').value = 1; Object.assign(st, { keep: [], full: null, parsed, gtext: null, kind: 'shape', test: false, file: label + '.dxf', sample: false, scale: 1, rotate: 0, closeGaps: 0, units: 'auto' });
     $('units').value = 'auto'; $('units').disabled = true; $('pname').value = ''; $('fileName').textContent = label + (d ? '' : '');
     $('shapeSheet').classList.remove('on'); run();
   } catch (err) { $('shapeMsg').textContent = err.message; $('shapeMsg').classList.add('err'); }
@@ -563,7 +614,7 @@ function load(data, name) {
     let gtext = null;
     if (kind === 'gcode') { gtext = typeof data === 'string' ? data : new TextDecoder().decode(data); parsed = null; }
     else parsed = parsePart(data, kind);
-    Object.assign(st, { keep: [], full: null, parsed, gtext, file: name, kind, sample: false, scale: 1, rotate: 0, closeGaps: 0, units: 'auto' });
+    Object.assign(st, { keep: [], full: null, parsed, gtext, file: name, kind, test: false, sample: false, scale: 1, rotate: 0, closeGaps: 0, units: 'auto' });
     $('units').value = 'auto'; $('units').disabled = kind === 'svg' || kind === 'gcode'; gmat = 'keep';
     $('pname').value = ''; $('fileName').textContent = name; run();
   } catch (err) { $('msg').textContent = err.message; $('msg').classList.remove('err'); $('msg').classList.add('err'); }
@@ -608,14 +659,15 @@ const fileOut = () => {
 let dl = null;
 if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { dl = d; }).catch(() => {});
 const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
-const APP_URL = 'https://tinysandwichsr.github.io/TDS-Plasma/';
+const APP_URL = 'https://tinysandwichsr.github.io/TDS-Plasma/' + (window.TDS_BETA ? 'langmuir-test/' : '');
 const say = (t, bad) => { const m = $('msg'); m.textContent = t; m.classList.toggle('err', !!bad); };
 function download(name, text) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type: 'application/octet-stream' })); a.download = name;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
 }
-$('saveBtn').addEventListener('click', async () => {
+$('saveBtn').addEventListener('click', saveFile);
+async function saveFile() {
   if (!st.res) return;
   const name = fileOut();
   try {
@@ -627,7 +679,7 @@ $('saveBtn').addEventListener('click', async () => {
     if (err && err.name === 'AbortError') return;
     say(inFrame ? `Saving isn't allowed in this view. Open the app at ${APP_URL} and save from there, or use Copy.` : 'Save did not work on this phone. Use Email / share instead.', true);
   }
-});
+}
 // ---------- Email: the app posts the G-code to Mike's Google Apps Script, which emails it as an attachment
 const MK = 'tds.mail';
 let mail = {}; try { mail = JSON.parse(localStorage.getItem(MK) || '{}') || {}; } catch (e) { mail = {}; }
@@ -648,7 +700,7 @@ function closeSheet() { $('sheet').classList.remove('on'); }
 $('shareBtn').addEventListener('click', () => { if (st.res) openSheet(); });
 for (const b of document.querySelectorAll('.mClose')) b.addEventListener('click', closeSheet);
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) closeSheet(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); $('shapeSheet').classList.remove('on'); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); closeTest(); closeHow(); $('shapeSheet').classList.remove('on'); } });
 $('mReset').addEventListener('click', () => { delete mail.people; saveMail(); sheetView(); });
 const findUrl = t => { const m = String(t || '').match(/https:\/\/script\.google(?:usercontent)?\.com\/[^\s"'<>]+/); return m ? m[0].replace(/[).,;]+$/, '') : String(t || '').trim(); };
 $('mUrl').addEventListener('paste', () => setTimeout(() => { $('mUrl').value = findUrl($('mUrl').value); }, 0));
@@ -703,6 +755,104 @@ $('copyBtn').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(st.res.gcode); $('msg').textContent = 'G-code copied.'; }
   catch (e) { $('msg').textContent = 'Copy was blocked. Open "G-code" below and copy it from there.'; $('msg').classList.add('err'); }
 });
+
+// ---------- test cut: makes a known part, then adjusts this table's settings from how it came out
+const TEST_SQ = 3, TEST_HOLE = 1;
+let testPick = '';
+const closeTest = () => $('testSheet').classList.remove('on');
+const amps = k => MATS()[k].amps;
+const sizeTxt = k => ({ '16ga': 'about 0.060 in', '14ga': 'about 0.075 in', '12ga': 'about 0.105 in', '1/8al': '0.125 in', '1/8': '0.125 in', '3/16': '0.188 in', '1/4': '0.250 in' }[k]);
+function saveTune(ch) { tune[mat] = Object.assign({}, tune[mat], ch); store('tune', JSON.stringify(tune)); }
+function loadTest() {
+  feedCustom = false; saveFeed();
+  for (const k of ['pierce']) $(k).value = '';
+  if (isLM()) store('adv', JSON.stringify(Object.assign(recallObj('adv'), { pierce: '' })));
+  zOff = false; store('zoff', '0');
+  $('copies').value = 1; st.extras = []; drawExtras();
+  Object.assign(st, { keep: [], full: null, parsed: SH.make('square', { size: TEST_SQ, hole: TEST_HOLE }), gtext: null, kind: 'shape', test: true, file: 'Test square ' + mat.replace('/', '-') + '.dxf', sample: false, scale: 1, rotate: 0, closeGaps: 0, units: 'auto' });
+  $('units').value = 'auto'; $('units').disabled = true; $('pname').value = 'test_' + mat.replace('/', '-'); $('fileName').textContent = 'Test cut';
+  drawMats(); run(); drawTest();
+}
+function drawTest() {
+  const M = mset(mat);
+  $('testIntro').textContent = `For the ${E.TABLES[table].label}${isLM() ? ' (FireControl)' : ' (OpenBuilds)'}. A 3 in square with a 1 in hole. Cut it, tell the app how it went, and it fixes its own settings.`;
+  $('testMats').innerHTML = Object.keys(MATS()).map(k => `<button type="button" data-m="${k}" aria-pressed="${k === mat}">${esc(MATS()[k].label)}<span class="u">${sizeTxt(k)}</span></button>`).join('');
+  $('testSet').textContent = `${feedTxt(M.F)}, pierce ${n1(M.pierce)} s, kerf ${$('kerf').value} ${isLM() ? 'in' : 'mm'}.` + (M.ok ? ' Marked good.' : '');
+  $('testSteps').innerHTML = TDSHowTo.testSteps(table, amps(mat)).map(x => `<li>${esc(x)}</li>`).join('');
+  $('testPicks').innerHTML = TDSHowTo.results.map(r => `<button type="button" data-r="${r.id}" aria-pressed="${r.id === testPick}">${esc(r.t)}<small>${esc(r.s)}</small></button>`).join('');
+  drawFix();
+}
+function drawFix() {
+  const M = mset(mat), r = TDSHowTo.results.find(x => x.id === testPick), box = $('testFix');
+  if (!r) { box.innerHTML = ''; return; }
+  const list = (r.check || []).length ? `<p><b>Check first</b></p><ul>${r.check.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+  const ps = n1(Math.min(5, M.pierce + 0.2)), fd = M.F * (r.feed || 1);
+  if (r.size) box.innerHTML = `<p>Measure across the square and across the hole, away from where the cut started.</p>
+      <div class="row"><div class="unit"><input type="number" id="tSq" inputmode="decimal" step="any" placeholder="3.000" aria-label="Square size in inches"><span>in</span></div><div class="unit"><input type="number" id="tHo" inputmode="decimal" step="any" placeholder="1.000" aria-label="Hole size in inches"><span>in</span></div></div>
+      <p class="note">Square on the left, hole on the right.</p><button type="button" class="pri" data-do="size">Fix the size</button>`;
+  else if (r.id === 'good') box.innerHTML = `<p>${esc(MATS()[mat].label)} will show as good on this phone.</p><button type="button" class="pri" data-do="good">Mark it good</button>`;
+  else box.innerHTML = list + (r.feed ? `<p>Then change the speed from ${feedTxt(M.F)} to <b>${feedTxt(Math.round(fd))}</b>.</p><button type="button" class="pri" data-do="feed">Use the new speed</button>`
+    : r.pierce ? `<p>Then change the pierce delay from ${n1(M.pierce)} to <b>${ps} s</b>.</p><button type="button" class="pri" data-do="pierce">Use the new delay</button>` : '');
+}
+const done = t => { testPick = ''; loadTest(); $('testFix').innerHTML = `<p><b>${esc(t)}</b></p>`; };
+$('testFix').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const M = mset(mat), r = TDSHowTo.results.find(x => x.id === testPick), again = ' Save the test file again and cut another one.';
+  if (b.dataset.do === 'feed') { const f = Math.round(M.F * r.feed); saveTune({ feed: f, ok: false }); done(`Speed is now ${feedTxt(f)}.` + again); }
+  if (b.dataset.do === 'pierce') { const p = +n1(Math.min(5, M.pierce + 0.2)); saveTune({ pierce: p, ok: false }); done(`Pierce delay is now ${p} s.` + again); }
+  if (b.dataset.do === 'good') { saveTune({ feed: M.F, pierce: M.pierce, ok: true }); done('Marked good. You can cut real parts with these settings.'); }
+  if (b.dataset.do === 'size') {
+    const q = parseFloat($('tSq').value), h = parseFloat($('tHo').value), k0 = parseFloat($('kerf').value) * LU() / 25.4;
+    const say2 = t => { let p = $('testFix').querySelector('.err'); if (!p) { p = document.createElement('p'); p.className = 'err'; $('testFix').append(p); } p.textContent = t; };
+    if (!(q > 0 && h > 0)) { say2('Type both sizes.'); return; }
+    const c = TDSHowTo.kerfFrom(q, h, k0, TEST_SQ, TEST_HOLE);
+    if (c.err) { say2(c.err); return; }
+    const v = isLM() ? n1(c.kerf, 4) : n1(c.kerf * 25.4, 3);
+    $('kerf').value = v; tune.kerf = v * LU(); store('tune', JSON.stringify(tune));
+    if (isLM()) store('adv', JSON.stringify(Object.assign(recallObj('adv'), { kerf: v })));
+    done(`Kerf is now ${v} ${isLM() ? 'in' : 'mm'} for every metal on this table.` + again);
+  }
+});
+$('testPicks').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; testPick = b.dataset.r; drawTest(); $('testFix').scrollIntoView({ block: 'nearest' }); });
+$('testMats').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; mat = b.dataset.m; store('mat', mat); testPick = ''; $('testMsg').textContent = ''; loadTest(); });
+$('testBtn').addEventListener('click', () => { testPick = ''; $('testMsg').textContent = ''; loadTest(); $('testSheet').classList.add('on'); });
+$('testClose').addEventListener('click', closeTest);
+$('testSheet').addEventListener('click', e => { if (e.target === $('testSheet')) closeTest(); });
+$('testSave').addEventListener('click', async () => { await saveFile(); $('testMsg').textContent = $('msg').textContent; $('testMsg').className = $('msg').className; });
+$('testMail').addEventListener('click', () => { closeTest(); openSheet(); });
+$('testReset').addEventListener('click', () => {
+  delete tune[mat]; delete tune.kerf; store('tune', JSON.stringify(tune));
+  if (isLM()) store('adv', JSON.stringify(Object.assign(recallObj('adv'), { kerf: '', pierce: '' })));
+  $('kerf').value = n1(E.TABLES[table].kerf / LU(), 3);
+  done(`${MATS()[mat].label} and the kerf are back to the starting settings.`);
+});
+
+// ---------- how to: short clips plus steps. Clips are separate small files, kept for offline use by sw.js;
+// a single-file copy of the app can carry them inline as window.TDS_CLIPS = { name: 'data:video/mp4;base64,...' }.
+const clipUrls = {};
+async function clipUrl(n) {       // fetched whole, then played from memory: iPhones refuse offline video served any other way
+  if (window.TDS_CLIPS && window.TDS_CLIPS[n]) return window.TDS_CLIPS[n];
+  if (!clipUrls[n]) { const r = await fetch('howto/' + n + '.mp4'); if (!r.ok) throw new Error('missing'); clipUrls[n] = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'video/mp4' })); }
+  return clipUrls[n];
+}
+const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clipIO = new IntersectionObserver(es => es.forEach(async x => {
+  const v = x.target;
+  if (!x.isIntersecting) { v.pause(); return; }
+  if (!v.src) { try { v.src = await clipUrl(v.dataset.c); } catch (e) { v.hidden = true; return; } }
+  if (!calm && $('how').classList.contains('on')) v.play().catch(() => { v.controls = true; });
+}), { threshold: 0.5 });
+function openHow(id) {
+  $('howBody').innerHTML = TDSHowTo.page(table).map(g => `<h3>${esc(g.h)}</h3><div class="clips">` + g.clips.map(c =>
+    `<div class="clip" id="clip-${c.c}"><video data-c="${c.c}" muted loop playsinline preload="none" aria-label="${esc(c.t)}"${calm ? ' controls' : ''}></video><h4>${esc(c.t)}</h4><ol>${c.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`).join('') + '</div>').join('');
+  clipIO.disconnect(); $('how').classList.add('on'); $('how').scrollTop = 0;
+  for (const v of $('howBody').querySelectorAll('video')) { v.muted = true; v.onclick = () => (v.paused ? v.play().catch(() => {}) : v.pause()); clipIO.observe(v); }
+  if (id) { const el = $('clip-' + id); if (el) el.scrollIntoView(); }
+}
+const closeHow = () => { $('how').classList.remove('on'); for (const v of $('howBody').querySelectorAll('video')) v.pause(); };
+$('howBtn').addEventListener('click', () => openHow());
+$('howClose').addEventListener('click', closeHow);
+$('testHow').addEventListener('click', () => openHow('metal'));
 run();
 }
 </script>

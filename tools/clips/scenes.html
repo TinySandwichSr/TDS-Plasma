@@ -1,0 +1,60 @@
+<!DOCTYPE html><!-- Copyright (c) 2026 Mike Edwards. All rights reserved. See LICENSE. Table-step animations for the How to page: draw(scene, t) paints second t. -->
+<meta charset="utf-8"><style>@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap');body{margin:0;background:#1b2226}canvas{display:block}</style>
+<canvas id="c" width="720" height="540"></canvas><script>
+const x = document.getElementById('c').getContext('2d'), W = 720, H = 540;
+const bed = '#1b2226', steel = '#8b989d', steelD = '#5d6a70', red = '#ff4a2b', cy = '#5fd3e6', ok = '#5fd08f', ink = '#eef2f0', dim = '#97a3a8';
+const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ez = v => { v = cl(v); return v * v * (3 - 2 * v); }, seg = (t, a, b) => ez((t - a) / (b - a)), mix = (a, b, k) => a + (b - a) * k;
+function txt(s, X, Y, size = 40, col = ink, al = 'center') { x.font = `700 ${size}px "Barlow Condensed",sans-serif`; x.textAlign = al; x.textBaseline = 'middle'; x.fillStyle = col; x.fillText(s, X, Y); }
+function cap(s, col = ink) { x.fillStyle = '#12171a'; x.fillRect(0, 468, W, 72); txt(s, W / 2, 505, 42, col); }
+function slats() { x.fillStyle = bed; x.fillRect(0, 0, W, H); x.fillStyle = '#2a343a'; for (let i = 20; i < W; i += 48) x.fillRect(i, 0, 6, 468); }
+function rr(X, Y, w, h, r) { x.beginPath(); x.roundRect(X, Y, w, h, r); }
+// torch from the side, tip at (X,Y)
+function torch(X, Y) { x.fillStyle = '#c9a227'; x.beginPath(); x.moveTo(X - 7, Y); x.lineTo(X + 7, Y); x.lineTo(X + 20, Y - 34); x.lineTo(X - 20, Y - 34); x.fill(); x.fillStyle = '#39444a'; x.fillRect(X - 26, Y - 130, 52, 96); x.fillStyle = '#e07b1f'; x.fillRect(X - 26, Y - 62, 52, 10); x.fillStyle = '#2b343a'; x.fillRect(X - 16, Y - 420, 32, 290); }
+// torch from above
+function torchTop(X, Y, col = '#c9a227') { x.fillStyle = '#000a'; x.beginPath(); x.arc(X + 5, Y + 6, 21, 0, 7); x.fill(); x.fillStyle = '#39444a'; x.beginPath(); x.arc(X, Y, 21, 0, 7); x.fill(); x.fillStyle = col; x.beginPath(); x.arc(X, Y, 9, 0, 7); x.fill(); }
+function sheet() { x.fillStyle = steel; rr(70, 40, 580, 390, 4); x.fill(); x.fillStyle = '#ffffff12'; x.fillRect(70, 40, 580, 60);
+  x.strokeStyle = bed; x.lineWidth = 5; x.fillStyle = '#2a343a';                     // old failed cuts
+  for (const [a, b, r] of [[150, 110, 34], [250, 95, 26], [160, 205, 28]]) { x.beginPath(); x.arc(a, b, r, 0, 5.2); x.stroke(); }
+  x.beginPath(); x.moveTo(205, 160); x.lineTo(290, 150); x.lineTo(280, 215); x.stroke(); }
+const SX = 385, SY = 385, PX = 200, O = 22;      // clean spot lower left, part size, offset
+function spot(a) { x.save(); x.globalAlpha = a; x.strokeStyle = ok; x.lineWidth = 5; x.setLineDash([16, 10]); x.strokeRect(SX, SY - 245, 245, 245); x.restore(); }
+const path = (() => { const p = [], hx = SX + O + PX / 2, hy = SY - O - PX / 2, l = SX + O, b = SY - O; p.push(['m', hx, hy + 12]); for (let i = 0; i <= 40; i++) p.push(['c', hx + 34 * Math.sin(i / 40 * 6.283), hy + 34 * Math.cos(i / 40 * 6.283)]); p.push(['m', l + 90, b + 8]); for (const [a, c] of [[l + 90, b], [l + PX, b], [l + PX, b - PX], [l, b - PX], [l, b], [l + 96, b]]) p.push(['c', a, c]); return p; })();
+const scenes = {
+  metal(t) { slats(); sheet(); const s = seg(t, .4, 1.2); spot(s);
+    const k = seg(t, 2.6, 3.6), cx = mix(-130, 42, k), cyy = 300;   // clamp
+    x.strokeStyle = '#111'; x.lineWidth = 12; x.beginPath(); x.moveTo(cx - 200, 430); x.quadraticCurveTo(cx - 60, 420, cx, cyy); x.stroke(); x.fillStyle = '#d23b1f'; rr(cx - 20, cyy - 24, 76, 18, 5); x.fill(); rr(cx - 20, cyy + 6, 76, 18, 5); x.fill(); x.fillStyle = '#c9a227'; x.fillRect(cx + 42, cyy - 8, 16, 16);
+    if (t > 4.6) { const a = seg(t, 4.6, 5.2); x.globalAlpha = a; x.fillStyle = '#ff4a2b44'; x.strokeStyle = red; x.lineWidth = 4; x.setLineDash([]); x.strokeRect(SX + O, SY - O - PX, PX, PX); x.beginPath(); x.arc(SX + O + PX / 2, SY - O - PX / 2, 34, 0, 7); x.stroke(); x.globalAlpha = 1; }
+    cap(t < 2.4 ? 'Pick a clean, flat spot' : t < 4.5 ? 'Clamp the ground to the sheet' : 'Metal under the whole part', t < 4.5 ? ink : ok); },
+  zero(t) { if (t < 2.6) { x.fillStyle = bed; x.fillRect(0, 0, W, H); x.fillStyle = steel; x.fillRect(60, 400, 600, 20); x.fillStyle = '#2a343a'; for (let i = 90; i < 640; i += 70) x.fillRect(i, 420, 10, 48);
+      const y = mix(394, 250, seg(t, .6, 1.8)); torch(360, y); x.strokeStyle = cy; x.lineWidth = 6; x.beginPath(); x.moveTo(470, 380); x.lineTo(470, mix(380, 255, seg(t, .6, 1.8))); x.stroke(); if (t > 1) { const yy = mix(380, 255, seg(t, .6, 1.8)); x.beginPath(); x.moveTo(455, yy + 18); x.lineTo(470, yy); x.lineTo(485, yy + 18); x.stroke(); } cap('Raise the torch'); }
+    else { slats(); sheet(); spot(1); const k = seg(t, 3, 4.4), X = mix(590, SX + 4, k), Y = mix(100, SY - 4, k); torchTop(X, Y); if (t > 4.8) { const p = 1 + .25 * Math.sin((t - 4.8) * 6) * Math.exp(-(t - 4.8)); x.strokeStyle = ok; x.lineWidth = 6; x.beginPath(); x.arc(X, Y, 34 * p, 0, 7); x.stroke(); x.fillStyle = '#12171a'; rr(X - 190, Y - 24, 140, 48, 8); x.fill(); txt('X0  Y0', X - 120, Y + 1, 34, ok); } cap(t < 4.7 ? 'Go to the lower left corner' : 'Zero X and Y', t < 4.7 ? ink : ok); } },
+  dry(t) { slats(); sheet(); spot(.6); const touch = [[1, 1.8], [4, 4.8]]; let X, Y, n = 0;   // move, touch, trace twice
+    const H0 = path[0], I = path.slice(1, 42), O0 = path[42], J = path.slice(43);
+    const along = (A, k) => { const L = [0]; for (let i = 1; i < A.length; i++) L.push(L[i - 1] + Math.hypot(A[i][1] - A[i - 1][1], A[i][2] - A[i - 1][2])); const d = k * L[L.length - 1]; let i = 1; while (i < A.length - 1 && L[i] < d) i++; const f = cl((d - L[i - 1]) / Math.max(1e-6, L[i] - L[i - 1])); return [mix(A[i - 1][1], A[i][1], f), mix(A[i - 1][2], A[i][2], f), i]; };
+    const trace = (A, i, px, py) => { x.strokeStyle = cy; x.lineWidth = 4; x.setLineDash([8, 7]); x.beginPath(); x.moveTo(A[0][1], A[0][2]); for (let j = 1; j < i; j++) x.lineTo(A[j][1], A[j][2]); x.lineTo(px, py); x.stroke(); x.setLineDash([]); };
+    if (t < 1) { const k = seg(t, 0, .9); X = mix(SX, H0[1], k); Y = mix(SY, H0[2], k); } else if (t < 1.8) { X = H0[1]; Y = H0[2]; }
+    else if (t < 3.2) { const r = along(I, (t - 1.8) / 1.4); [X, Y] = r; trace(I, r[2], X, Y); } else if (t < 4) { trace(I, I.length, I[40][1], I[40][2]); const k = seg(t, 3.2, 4); X = mix(I[40][1], O0[1], k); Y = mix(I[40][2], O0[2], k); }
+    else { trace(I, I.length, I[40][1], I[40][2]); if (t < 4.8) { X = O0[1]; Y = O0[2]; } else { const r = along(J, cl((t - 4.8) / 3)); [X, Y] = r; trace(J, r[2], X, Y); } }
+    torchTop(X, Y); const T = touch.find(q => t >= q[0] && t < q[1]); if (T) { const k = (t - T[0]) / .8; x.strokeStyle = ok; x.globalAlpha = 1 - k; x.lineWidth = 6; x.beginPath(); x.arc(X, Y, 24 + 34 * k, 0, 7); x.stroke(); x.globalAlpha = 1; }
+    x.fillStyle = '#12171a'; rr(88, 300, 210, 60, 10); x.fill(); x.fillStyle = '#4a565c'; rr(104, 314, 58, 32, 16); x.fill(); x.fillStyle = ink; x.beginPath(); x.arc(120, 330, 12, 0, 7); x.fill(); txt('Cutter OFF', 234, 331, 30);
+    cap(T ? 'It touches the metal' : t > 7.9 ? 'Stayed on the sheet? Good to cut' : 'Run the file, torch stays dark', T || t > 7.9 ? ok : ink); },
+  pierce(t) { x.fillStyle = bed; x.fillRect(0, 0, W, H); const P = 330, hiT = 150, touchY = P, back = P - 46, cut = P - 20; let X = 220, Y, arc = 0, depth = 0, c = '';
+    if (t < 1.1) { Y = mix(hiT, touchY, seg(t, .2, 1)); c = 'Touches the metal'; } else if (t < 1.5) { Y = touchY; c = 'Touches the metal'; } else if (t < 2.3) { Y = mix(touchY, back, seg(t, 1.5, 2)); c = 'Backs up'; }
+    else if (t < 4) { Y = back; arc = 1; depth = seg(t, 2.4, 3.8); c = 'Fires and waits'; } else if (t < 4.6) { Y = mix(back, cut, seg(t, 4, 4.4)); arc = 1; depth = 1; c = 'Drops to cut height'; } else { Y = cut; arc = 1; depth = 1; X = mix(220, 560, cl((t - 4.6) / 2.6)); c = 'Moves and cuts'; }
+    x.fillStyle = steel; x.fillRect(50, P, 620, 52); x.fillStyle = steelD; x.fillRect(50, P + 46, 620, 6); x.fillStyle = '#2a343a'; for (let i = 90; i < 660; i += 95) x.fillRect(i, P + 52, 12, 90);
+    if (arc) { const fl = 1 + .12 * Math.sin(t * 60); x.fillStyle = bed; x.fillRect(214, P, X - 214 + 6, 52 * depth + 1); x.fillStyle = '#ffb547'; x.globalAlpha = .9; x.fillRect(X - 9 * fl, Y, 18 * fl, P - Y + 52 * depth + (depth >= 1 ? 52 : 0)); x.globalAlpha = 1; x.fillStyle = '#eaf8ff'; x.fillRect(X - 4, Y, 8, P - Y + 52 * depth + (depth >= 1 ? 34 : 0));
+      const g = x.createRadialGradient(X, P, 4, X, P, 130); g.addColorStop(0, '#9fe6ffaa'); g.addColorStop(1, '#9fe6ff00'); x.fillStyle = g; x.fillRect(X - 130, P - 130, 260, 260);
+      for (let i = 0; i < 26; i++) { const ph = (t * 2.2 + i * .137) % 1, a = (i * 2.399) % 3.1416, up = depth < 1; const dx = up ? Math.cos(a) * 190 * ph : ((i % 7) - 3) * 16 * ph - 50 * ph, dy = up ? -Math.sin(a) * 110 * ph + 90 * ph * ph : 52 + 120 * ph; x.fillStyle = i % 3 ? '#ffb547' : '#fff'; x.globalAlpha = 1 - ph; x.fillRect(X + dx, P + dy, 5, 5); } x.globalAlpha = 1; }
+    torch(X, Y); if (c === 'Fires and waits') { x.strokeStyle = '#3a454b'; x.lineWidth = 12; x.beginPath(); x.arc(560, 150, 44, 0, 7); x.stroke(); x.strokeStyle = cy; x.beginPath(); x.arc(560, 150, 44, -1.57, -1.57 + 6.283 * depth); x.stroke(); }
+    cap(c); },
+  slag(t) { x.fillStyle = bed; x.fillRect(0, 0, W, H); const k = t < 2.6 ? 0 : t < 5.2 ? 1 : 2, a = seg(t, k * 2.6, k * 2.6 + .5); x.globalAlpha = a; const P = 150, D = 130;
+    txt('Underside of the cut edge', W / 2, 60, 34, dim); x.fillStyle = steel; x.fillRect(60, P, 600, D); x.strokeStyle = '#6f7c82'; x.lineWidth = 2; for (let i = 0; i < 34; i++) { const X = 70 + i * 18, l = k === 1 ? 34 : k === 0 ? 2 : 8; x.beginPath(); x.moveTo(X, P + 4); x.quadraticCurveTo(X, P + D * .6, X - l, P + D - 2); x.stroke(); }
+    x.fillStyle = '#4b3b34';
+    if (k === 0) for (let i = 0; i < 21; i++) { const r = 20 + 13 * Math.abs(Math.sin(i * 2.3)); x.beginPath(); x.ellipse(74 + i * 29, P + D + r * .55, r, r * 1.15, 0, 0, 7); x.fill(); x.fillStyle = '#6a554b'; x.beginPath(); x.arc(68 + i * 29, P + D + r * .4, r * .3, 0, 7); x.fill(); x.fillStyle = '#4b3b34'; }
+    if (k === 1) { x.beginPath(); x.moveTo(60, P + D); for (let i = 0; i <= 60; i++) x.lineTo(60 + i * 10, P + D + 9 + 3 * Math.sin(i * 1.9)); x.lineTo(660, P + D); x.fill(); }
+    if (k === 2) { x.strokeStyle = ok; x.lineWidth = 6; x.beginPath(); x.moveTo(60, P + D + 3); x.lineTo(660, P + D + 3); x.stroke(); }
+    txt(['Thick and bubbly. Knocks off easily', 'Thin and hard. Tough to chip off', 'Clean bottom edge'][k], W / 2, 390, 38, dim); x.globalAlpha = 1; cap(['Too slow', 'Too fast', 'Just right'][k], [red, red, ok][k]); },
+};
+const LEN = { metal: 6.6, zero: 6.8, dry: 9.4, pierce: 7.6, slag: 7.8 };
+function draw(n, t) { x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.setLineDash([]); scenes[n](t); }
+</script>

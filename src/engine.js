@@ -312,6 +312,7 @@
     if (!TB.materials[o.material]) throw new Error('Unknown material ' + o.material);
     const M = Object.assign({}, TB.materials[o.material]);
     if (o.feed) { M.F = o.feed; M.ok = true; }
+    if (o.unconfirmed) M.ok = false;            // tuned in the app but not yet marked as a good cut
     if (o.pierce) M.pierce = o.pierce;
     if (lm && o.ph) M.ph = o.ph;
     if (lm && o.ch) M.ch = o.ch;
