@@ -58,6 +58,8 @@ input[type=number],input[type=text],input[type=url],select{min-height:44px;borde
 .warns li.bad{border-color:var(--bad)}.warns li.good{border-color:var(--ok)}
 .pick{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}.pick:empty{display:none}
 .pick b{font-size:16px}
+.seg+.note,.row+.note{margin-top:8px}
+@media(max-width:460px){header{flex-wrap:wrap}header h1{flex:1}header .file{order:3;flex:0 0 100%;margin-top:-6px}}
 .gaps{display:none;padding:10px;border:1px dashed #3a8fd9;border-radius:10px}
 .gaps.on{display:block}
 details pre{max-height:260px;overflow:auto;font-size:12px;background:var(--bg);padding:8px;border-radius:8px;margin:8px 0 0}
@@ -67,13 +69,19 @@ details pre{max-height:260px;overflow:auto;font-size:12px;background:var(--bg);p
 input[type=file]{display:none}
 .sheet{position:fixed;inset:0;background:#0009;display:none;align-items:flex-end;justify-content:center;z-index:10}
 .sheet.on{display:flex}
-.sheet .box{background:var(--panel);color:var(--ink);width:min(520px,100%);border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;max-height:90vh;overflow:auto}
+.sheet .box{background:var(--panel);color:var(--ink);width:min(520px,100%);border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contain}
 .sheet h2{margin:0;font-size:26px}
 .who{display:flex;flex-wrap:wrap;gap:8px}
 .who label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:var(--bg);font-weight:600;cursor:pointer}
 .who input{width:20px;height:20px;accent-color:var(--acc)}
 .linkish{background:none;border:0;color:var(--acc);padding:0;min-height:44px;font-weight:600;align-self:flex-start}
-#setupFields{display:flex;flex-direction:column;gap:14px}
+#setupFields{display:flex;flex-direction:column}
+#setupFields details{border-top:1px solid var(--line)}#setupFields details:last-child{border-bottom:1px solid var(--line)}
+#setupFields details>div{margin-bottom:16px}
+#setupFields summary{font:700 20px/1.1 'Barlow Condensed',Barlow,sans-serif;padding:14px 0}
+summary{min-height:44px;padding:10px 0;cursor:pointer}
+.mtop{position:sticky;top:-18px;z-index:1;display:flex;align-items:center;gap:12px;margin:-18px -16px 0;padding:14px 16px 10px;background:var(--panel);border-radius:16px 16px 0 0;border-bottom:1px solid var(--line)}.mtop h2{flex:1}
+body.lock{overflow:hidden}
 #setupFields textarea{width:100%;min-height:84px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;color:inherit;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px}
 #setupFields input.code{font-family:ui-monospace,Menlo,Consolas,monospace}
 #setupFields .note{margin-top:4px}
@@ -116,7 +124,7 @@ ol.steps li::marker{font-weight:700;color:var(--acc)}
         <button type="button" data-t="other">Other<span class="u">pick yours</span></button>
       </div>
       <div id="otherBox" hidden>
-        <label class="t" for="ctrl" style="margin-top:12px">Control software</label>
+        <label class="t" for="ctrl" style="margin-top:12px">Which table?</label>
         <select id="ctrl"></select>
         <div class="row" style="margin-top:8px"><button type="button" id="setupBtn" style="flex:1">Table setup</button></div>
         <p class="note" id="ctrlNote" style="margin-top:8px"></p>
@@ -241,16 +249,16 @@ ol.steps li::marker{font-weight:700;color:var(--acc)}
 </div>
 <div class="sheet" id="setupSheet" role="dialog" aria-modal="true" aria-labelledby="setupT">
   <div class="box">
-    <h2 id="setupT">Table setup</h2>
+    <div class="mtop"><h2 id="setupT">Table setup</h2><button class="pri" type="button" id="setupDone">Done</button></div>
     <p class="note" id="setupIntro"></p>
     <div id="setupFields"></div>
     <p class="note">Cut speeds, kerf, lead-in, heights and sheet size are on the main screen.</p>
-    <div class="row"><button class="pri" type="button" id="setupDone" style="flex:1">Done</button><button type="button" id="setupReset">Back to starting settings</button></div>
+    <div class="row"><button type="button" id="setupReset" style="flex:1">Back to starting settings</button></div>
   </div>
 </div>
 <div class="sheet" id="testSheet" role="dialog" aria-modal="true" aria-labelledby="testT">
   <div class="box">
-    <h2 id="testT">Test cut</h2>
+    <div class="mtop"><h2 id="testT">Test cut</h2><button type="button" id="testClose">Close</button></div>
     <p class="note" id="testIntro"></p>
     <h3>1. Pick the metal</h3>
     <div class="seg" id="testMats" role="group" aria-label="Metal for the test cut"></div>
@@ -265,7 +273,7 @@ ol.steps li::marker{font-weight:700;color:var(--acc)}
     <h3>4. How did it cut?</h3>
     <div class="picks" id="testPicks"></div>
     <div class="fix" id="testFix" role="status"></div>
-    <div class="row"><button type="button" id="testClose" style="flex:1">Close</button><button type="button" id="testReset">Back to starting settings</button></div>
+    <div class="row"><button type="button" id="testReset" style="flex:1">Back to starting settings</button></div>
   </div>
 </div>
 <div id="how" role="dialog" aria-modal="true" aria-labelledby="howT">
@@ -385,7 +393,8 @@ function setTable(t) {
   gmat = 'keep'; st.keep = [];
   if (st.test) { loadTable(); loadTest(); } else { loadTable(); run(); }
 }
-$('ctrl').innerHTML = Object.entries(PO.PRESETS).map(([k, d]) => `<option value="${k}">${esc(d.label)} (${esc(d.sub)})</option>`).join('');
+{ const pick = (title, on) => `<optgroup label="${title}">${Object.entries(PO.PRESETS).filter(([, d]) => !!d.brand === on).sort((a, b) => (on ? a[1].label.localeCompare(b[1].label) : 0)).map(([k, d]) => `<option value="${k}">${esc(d.label)} (${esc(d.sub)})</option>`).join('')}</optgroup>`;
+  $('ctrl').innerHTML = pick('Table brand', true) + pick('Not listed? Pick its control software', false); }
 $('ctrl').addEventListener('change', e => setTable(e.target.value));
 
 // ---------- table setup: everything an owner may need to change for another table
@@ -395,8 +404,11 @@ function drawSetup() {
   const P = SP(), d = PO.PRESETS[table]; let g = '';
   $('setupT').textContent = d.label + ' table setup';
   $('setupIntro').textContent = d.note + ' Saved on this phone.';
+  const was = Object.fromEntries([...$('setupFields').querySelectorAll('details')].map(x => [x.dataset.g, x.open])), fresh = $('setupFields').dataset.t !== table;
+  $('setupFields').dataset.t = table;
   $('setupFields').innerHTML = PO.fieldsFor(P).map(f => {
-    const id = 'su_' + f.k, v = P[f.k], head = f.g !== g ? `<h3>${esc(g = f.g)}</h3>` : '';
+    const id = 'su_' + f.k, v = P[f.k], open = fresh || !(f.g in was) ? !g : was[f.g];      // the first section starts open
+    const head = f.g !== g ? `${g ? '</details>' : ''}<details data-g="${esc(f.g)}"${open ? ' open' : ''}><summary>${esc(g = f.g)}</summary>` : '';
     const opt = (k, t, on) => `<option value="${k}"${on ? ' selected' : ''}>${esc(t)}</option>`;
     const box = f.t === 'pick' ? `<select id="${id}" data-k="${f.k}">${Object.entries(f.pick).filter(([k]) => !f.allow || f.allow[table].includes(k)).map(([k, t]) => opt(k, t, k === v)).join('')}</select>`
       : f.t === 'yes' ? `<select id="${id}" data-k="${f.k}">${opt('1', 'Yes', v)}${opt('', 'No', !v)}</select>`
@@ -405,7 +417,7 @@ function drawSetup() {
       : `<div class="unit${f.t === 'speed' ? ' wideu' : ''}"><input type="number" id="${id}" data-k="${f.k}" inputmode="${f.neg ? 'text' : 'decimal'}" step="any" value="${fShow(f, v)}"><span>${fUnit(f)}</span></div>`;
     const guess = f.k === 'offset' && typeof setupSaved.offset !== 'number' ? `<p class="note" style="color:var(--bad)">This is our guess. Measure yours and type it in, even if it is the same.</p>` : '';
     return `${head}<div><label class="t" for="${id}">${esc(f.label)}</label>${box}${guess}${f.hint ? `<p class="note">${esc(f.hint)}</p>` : ''}</div>`;
-  }).join('');
+  }).join('') + '</details>';
 }
 function saveSetup(k, v) { if (v === undefined) delete setupSaved[k]; else setupSaved[k] = v; store('setup', JSON.stringify(setupSaved)); }
 $('setupFields').addEventListener('change', e => {
@@ -784,7 +796,7 @@ async function saveFile() {
 // ---------- Email: the app posts the G-code to Mike's Google Apps Script, which emails it as an attachment
 const MK = 'tds.mail';
 let mail = {}; try { mail = JSON.parse(localStorage.getItem(MK) || '{}') || {}; } catch (e) { mail = {}; }
-const saveMail = () => { try { localStorage.setItem(MK, JSON.stringify(mail)); } catch (e) {} };
+const saveMail = () => { try { localStorage.setItem(MK, JSON.stringify(mail)); } catch (e) {} mailBtns(); };
 const mMsg = (t, bad) => { $('mMsg').textContent = t; $('mMsg').classList.toggle('err', !!bad); };
 function sheetView() {
   const ready = !!(mail.url && mail.pin && mail.people);
@@ -796,6 +808,8 @@ function sheetView() {
   $('mOther').value = mail.other || '';
   $('mFile').textContent = st.res ? `${fileOut()} · ${n1(st.res.partW / 25.4)} × ${n1(st.res.partH / 25.4)} in · ${st.res.material.label}` : '';
 }
+const mailBtns = () => { const off = ALLTEST && !(mail.url && mail.pin); $('shareBtn').hidden = $('testMail').hidden = off; $('saveBtn').classList.toggle('pri', off); $('saveBtn').style.flex = off ? '1' : ''; };
+mailBtns();
 function openSheet() { mMsg(''); sheetView(); $('sheet').classList.add('on'); }
 function closeSheet() { $('sheet').classList.remove('on'); }
 $('shareBtn').addEventListener('click', () => { if (st.res) openSheet(); });
@@ -954,6 +968,21 @@ function openHow(id) {
   if (id) { const el = $('clip-' + id); if (el) el.scrollIntoView(); }
 }
 const closeHow = () => { $('how').classList.remove('on'); for (const v of $('howBody').querySelectorAll('video')) v.pause(); };
+// The phone's Back button closes the open menu instead of leaving the app, and the page behind it stays put.
+{ const menus = [...document.querySelectorAll('.sheet'), $('how')], openNow = () => menus.filter(m => m.classList.contains('on'));
+  let depth = 0, going = false;
+  const sync = () => {
+    const n = openNow().length; document.body.classList.toggle('lock', n > 0);
+    if (going) return;
+    try { while (depth < n) { history.pushState({ menu: depth + 1 }, ''); depth++; }
+      if (depth > n) { const by = n - depth; depth = n; going = true; history.go(by); } } catch (e) { depth = n; going = false; }
+  };
+  window.addEventListener('popstate', () => {
+    if (going) { going = false; sync(); return; }
+    if (!depth) return;
+    depth--; const m = openNow().pop(); if (m === $('how')) closeHow(); else if (m === $('setupSheet')) closeSetup(); else if (m) m.classList.remove('on');
+  });
+  const ob = new MutationObserver(sync); for (const m of menus) ob.observe(m, { attributes: true, attributeFilter: ['class'] }); }
 $('howBtn').addEventListener('click', () => openHow());
 $('howClose').addEventListener('click', closeHow);
 $('testHow').addEventListener('click', () => openHow('metal'));
